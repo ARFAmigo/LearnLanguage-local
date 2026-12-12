@@ -160,6 +160,9 @@ def main() -> int:
     size_mb = args.out.stat().st_size / 1_048_576
     print(f"完成：{n_entries:,} 個詞條、{n_forms:,} 筆詞形對應，{size_mb:.0f} MB，耗時 {time.time() - started:.0f} 秒")
     print(f"輸出：{args.out}")
+    from add_levels import add_levels  # same scripts/ folder
+    counts = add_levels(args.out)
+    print("估計 CEFR 級別：" + "  ".join(f"{k} {counts[k]:,}" for k in sorted(counts)))
     return 0
 
 

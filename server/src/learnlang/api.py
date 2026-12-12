@@ -10,7 +10,7 @@ import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
 import httpx
@@ -19,6 +19,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime, BaseModel, Field
 
 from learnlang import db, repo, srs
+from learnlang import placement as placement_mod
+from learnlang import stock as stock_mod
 from learnlang.config import Settings, get_settings
 from learnlang.dictionary import Dictionary
 
@@ -87,6 +89,7 @@ class QuestionOut(BaseModel):
     explanation_zh: str
     evidence: str | None
     target_item_id: int | None
+    answered: str | None = None  # the choice the phone already uploaded, so a reinstalled app can restore it
 
 
 class PackOut(BaseModel):
@@ -138,7 +141,27 @@ class LookupIn(BaseModel):
     pack_id: int | None = None
 
 
+class LevelIO(BaseModel):
+    level: Literal["A1", "A2", "B1", "B2", "C1", "C2"]
+    source: Literal["placement", "manual"]
+    set_at: str  # ISO time with offset; the newest change wins
+
+
+class WordStatusIn(BaseModel):
+    word_id: int
+    status: Literal["learning", "known"]
+    set_at: str  # ISO time with the phone's offset (its local date decides when reviews come back)
+
+
+class StockCapIn(BaseModel):
+    cap: Annotated[int, Field(ge=0, le=100000)]  # 0 = no cap
+    set_at: str
+
+
 class SyncIn(BaseModel):
+    level: LevelIO | None = None
+    stock_cap: StockCapIn | None = None
+    word_status: list[WordStatusIn] = []
     attempts: list[AttemptIn] = []
     lookups: list[LookupIn] = []
     acked_pack_ids: list[int] = []
@@ -156,6 +179,19 @@ class LookupResultOut(BaseModel):
     word_id: int | None
 
 
+class BatchRun(BaseModel):
+    started_at: str
+    finished_at: str | None
+    produced: int
+    rejected: int
+    relations: int = 0  # new word-web relations from the same run
+
+
+class BatchStatus(BaseModel):
+    pending_jobs: int
+    last_run: BatchRun | None
+
+
 class SyncOut(BaseModel):
     server_time: str
     accepted_attempts: list[str]
@@ -164,6 +200,9 @@ class SyncOut(BaseModel):
     lookups: list[LookupResultOut]
     acked_pack_ids: list[int]
     review_items: list[ReviewItemOut]
+    batch: BatchStatus
+    level: LevelIO | None
+    stock: dict  # question stock statistics + cap (see learnlang.stock.stats)
 
 
 class EdgeOut(BaseModel):
@@ -187,6 +226,26 @@ class WordOut(BaseModel):
     enriched: bool
     updated_at: str
     edges: list[EdgeOut]
+    status: str = "learning"   # learning | known (set by the user)
+    level: str | None = None   # estimated CEFR level of the word
+    forms: dict[str, str] = {}  # 過去式 → decided ...
+
+
+class AddWordIn(BaseModel):
+    word: str = Field(min_length=1, max_length=64)
+    lang: Literal["en"] = "en"
+
+
+class DictOut(BaseModel):
+    query: str
+    found: bool
+    lemma: str | None = None
+    phonetic: str | None = None
+    senses: list[dict] = []
+    forms: dict[str, str] = {}
+    level: str | None = None
+    word_id: int | None = None      # already in the user's word cards
+    as_written: str | None = None   # the inflected form's own meaning, e.g. "decided" a. 確定的
 
 
 class WordsOut(BaseModel):
@@ -215,19 +274,26 @@ def health(conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_settin
         "dictionary": "ok" if d else "missing",
         "ollama": ollama,
         "packs_ready": conn.execute("SELECT COUNT(*) FROM packs WHERE status IN ('ready','delivered')").fetchone()[0],
-        "reviews_due": conn.execute("SELECT COUNT(*) FROM review_items WHERE due_at <= ?",
+        "reviews_due": conn.execute("SELECT COUNT(*) FROM review_items r JOIN words w ON w.id = r.word_id "
+                                    "WHERE r.due_at <= ? AND w.status = 'learning'",
                                     (date.today().isoformat(),)).fetchone()[0],
     }
 
 
 @app.get("/packs")
 def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
-              profile: str | None = None, limit: Annotated[int, Query(ge=1, le=20)] = 10) -> list[PackOut]:
-    """Packs not yet acknowledged by the phone. Fetching again returns the same packs until /sync acks them."""
+              profile: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 10,
+              restore: bool = False) -> list[PackOut]:
+    """Packs not yet acknowledged by the phone. Fetching again returns the same packs until /sync acks them.
+
+    restore=true is for a phone that lost its local data (reinstall, cleared storage): it also returns packs
+    the phone had already acknowledged, each question carrying the answer that was uploaded for it.
+    """
+    statuses = ("ready", "delivered", "acked") if restore else ("ready", "delivered")
     rows = conn.execute(
-        """SELECT * FROM packs WHERE profile = ? AND status IN ('ready', 'delivered')
-           ORDER BY created_at, id LIMIT ?""",
-        (profile or settings.default_profile, limit),
+        f"""SELECT * FROM packs WHERE profile = ? AND status IN ({",".join("?" * len(statuses))})
+            ORDER BY created_at, id LIMIT ?""",
+        (profile or settings.default_profile, *statuses, limit),
     ).fetchall()
     packs = []
     with conn:
@@ -242,6 +308,7 @@ def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
                     id=q["id"], version=q["version"], qtype=q["qtype"], stem=q["stem"],
                     options=json.loads(q["options_json"]), answer=q["answer"],
                     explanation_zh=q["explanation_zh"], evidence=q["evidence"], target_item_id=q["target_item_id"],
+                    answered=_first_answer(conn, q["id"]),
                 ) for q in qs],
             ))
             if p["status"] == "ready":
@@ -251,7 +318,7 @@ def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
 
 
 @app.post("/sync")
-def sync(body: SyncIn, conn: Conn, d: Dict) -> SyncOut:
+def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_settings)]) -> SyncOut:
     """Upload offline answers, lookups and pack acks. Safe to resend: client_uuid makes every item idempotent."""
     server_time = db.now_iso()
     accepted, duplicate, rejected = [], [], []
@@ -278,6 +345,17 @@ def sync(body: SyncIn, conn: Conn, d: Dict) -> SyncOut:
             if item_id is not None:
                 srs.apply_answer(conn, item_id, correct, a.answered_at.isoformat())
 
+        for ws in body.word_status:
+            local = datetime.fromisoformat(ws.set_at)
+            repo.set_word_status(conn, ws.word_id, ws.status, _utc(ws.set_at), local.date().isoformat(), server_time)
+
+        if body.stock_cap:
+            stock_mod.set_cap(conn, settings.default_profile, body.stock_cap.cap, _utc(body.stock_cap.set_at))
+
+        if body.level:
+            repo.set_level(conn, settings.default_profile, body.level.level, body.level.source,
+                           _utc(body.level.set_at))
+
         for lk in body.lookups:
             lookup_results.append(_record_lookup(conn, d, lk, server_time))
 
@@ -298,26 +376,88 @@ def sync(body: SyncIn, conn: Conn, d: Dict) -> SyncOut:
         lookups=lookup_results,
         acked_pack_ids=acked,
         review_items=_review_items(conn, body.since),
+        batch=_batch_status(conn),
+        level=_level(conn, settings.default_profile),
+        stock=stock_mod.stats(conn, settings.default_profile),
     )
 
 
+class PlacementItem(BaseModel):
+    level: str
+    word: str
+    phonetic: str | None
+    options: list[str]
+    answer: int
+
+
+@app.get("/placement")
+def placement(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    """A fresh vocabulary placement test (20 items, A1–C1), built from the dictionary only."""
+    if not settings.dict_en_path.exists():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "字典尚未匯入")
+    dconn = sqlite3.connect(f"file:{settings.dict_en_path}?mode=ro", uri=True)
+    try:
+        items = placement_mod.build_test(dconn)
+    finally:
+        dconn.close()
+    return {"items": [PlacementItem(**i) for i in items], "per_level": placement_mod.PER_LEVEL,
+            "pass_min": placement_mod.PASS_MIN}
+
+
 @app.get("/words")
-def get_words(conn: Conn, lang: str = "en", since: str | None = None) -> WordsOut:
+def get_words(conn: Conn, d: Dict, lang: str = "en", since: str | None = None) -> WordsOut:
     server_time = db.now_iso()
     rows = conn.execute(
         "SELECT * FROM words WHERE lang = ? AND updated_at >= ? ORDER BY id", (lang, since or "")
     ).fetchall()
-    words = []
-    for w in rows:
-        edges = conn.execute("SELECT * FROM edges WHERE word_id = ? ORDER BY id", (w["id"],)).fetchall()
-        words.append(WordOut(
-            id=w["id"], lang=w["lang"], lemma=w["lemma"], pos=w["pos"], phonetic=w["phonetic"],
-            senses=json.loads(w["senses_json"] or "[]"), def_source=w["def_source"], enriched=bool(w["enriched"]),
-            updated_at=w["updated_at"],
-            edges=[EdgeOut(id=e["id"], type=e["type"], target=e["target"], target_pos=e["target_pos"],
-                           note_zh=e["note_zh"], example=e["example"], source=e["source"]) for e in edges],
-        ))
-    return WordsOut(server_time=server_time, words=words)
+    return WordsOut(server_time=server_time, words=[_word_out(conn, d, w) for w in rows])
+
+
+@app.post("/words")
+def add_word(body: AddWordIn, conn: Conn, d: Dict) -> WordOut:
+    """Add a dictionary word to the user's word cards (from the dictionary search)."""
+    if d is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "字典尚未匯入")
+    with conn:
+        word_id = repo.ensure_word(conn, d, body.lang, body.word)
+    if word_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "字典裡沒有這個字")
+    return _word_out(conn, d, conn.execute("SELECT * FROM words WHERE id = ?", (word_id,)).fetchone())
+
+
+@app.get("/dict")
+def dict_lookup(conn: Conn, d: Dict, q: str = Query(min_length=1, max_length=64)) -> DictOut:
+    """Look up any word in ECDICT (works for inflected forms: went → go)."""
+    if d is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "字典尚未匯入")
+    r = d.lookup(q)
+    if r.lemma is None:
+        return DictOut(query=q, found=False)
+    e = r.lemma
+    row = conn.execute("SELECT id FROM words WHERE lang = 'en' AND lemma = ?", (e.word,)).fetchone()
+    return DictOut(
+        query=q, found=True, lemma=e.word, phonetic=e.phonetic,
+        senses=[{"pos": s.pos, "meanings": s.meanings} for s in e.senses],
+        forms=e.forms, level=_word_level(d, e.word), word_id=row["id"] if row else None,
+        as_written=_as_written(r),
+    )
+
+
+@app.get("/dict/suggest")
+def dict_suggest(d: Dict, q: str = Query(min_length=1, max_length=64), limit: int = Query(8, le=20)) -> dict:
+    """Words starting with q, most common first (for the search box)."""
+    if d is None:
+        return {"words": []}
+    prefix = q.strip().lower()
+    rows = d.conn.execute(
+        """SELECT word, def_zh FROM entries WHERE word_lc >= ? AND word_lc < ? AND lemma IS NULL
+             AND def_zh IS NOT NULL AND word NOT GLOB '*[^A-Za-z -]*'
+           ORDER BY (frq IS NULL OR frq = 0), frq LIMIT ?""", (prefix, prefix + "\uffff", limit)).fetchall()
+    out = []
+    for row in rows:
+        first = (row["def_zh"] or "").splitlines()[0] if row["def_zh"] else ""
+        out.append({"word": row["word"], "brief": first[:30]})
+    return {"words": out}
 
 
 @app.post("/jobs/packs", status_code=status.HTTP_202_ACCEPTED)
@@ -325,6 +465,9 @@ def request_packs(body: JobIn, conn: Conn, settings: Annotated[Settings, Depends
     """Only queues a request for the nightly batch. Never starts Ollama during the day."""
     payload = {"profile": body.profile or settings.default_profile, "count": body.count}
     with conn:
+        existing = conn.execute("SELECT id FROM job_requests WHERE status = 'pending' AND kind = 'generate_packs'").fetchone()
+        if existing:
+            return {"job_id": existing["id"], "status": "pending", "note": "已經排程，將在今晚處理"}
         job_id = conn.execute(
             "INSERT INTO job_requests (kind, payload_json, requested_at) VALUES ('generate_packs', ?, ?)",
             (json.dumps(payload), db.now_iso()),
@@ -333,6 +476,62 @@ def request_packs(body: JobIn, conn: Conn, settings: Annotated[Settings, Depends
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────
+
+
+def _word_level(d: Dictionary | None, word: str) -> str | None:
+    if d is None:
+        return None
+    try:
+        row = d.conn.execute("SELECT level FROM entries WHERE word = ?", (word,)).fetchone()
+    except sqlite3.OperationalError:  # dictionary built before levels were added
+        return None
+    return row["level"] if row else None
+
+
+def _as_written(r) -> str | None:
+    if r.as_written and r.as_written.senses:
+        s = r.as_written.senses[0]
+        return f"{s.pos or ''} {'；'.join(s.meanings[:3])}".strip()
+    return None
+
+
+def _word_out(conn: sqlite3.Connection, d: Dictionary | None, w: sqlite3.Row) -> WordOut:
+    edges = conn.execute("SELECT * FROM edges WHERE word_id = ? ORDER BY id", (w["id"],)).fetchall()
+    entry = d.lookup(w["lemma"]).lemma if d else None
+    return WordOut(
+        id=w["id"], lang=w["lang"], lemma=w["lemma"], pos=w["pos"], phonetic=w["phonetic"],
+        senses=json.loads(w["senses_json"] or "[]"), def_source=w["def_source"], enriched=bool(w["enriched"]),
+        updated_at=w["updated_at"], status=w["status"], level=_word_level(d, w["lemma"]),
+        forms=entry.forms if entry else {},
+        edges=[EdgeOut(id=e["id"], type=e["type"], target=e["target"], target_pos=e["target_pos"],
+                       note_zh=e["note_zh"], example=e["example"], source=e["source"]) for e in edges],
+    )
+
+
+def _utc(ts: str) -> str:
+    return datetime.fromisoformat(ts).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _level(conn: sqlite3.Connection, profile_id: str) -> LevelIO | None:
+    v = repo.get_level(conn, profile_id)
+    return LevelIO(**v) if v else None
+
+
+def _batch_status(conn: sqlite3.Connection) -> BatchStatus:
+    pending = conn.execute("SELECT COUNT(*) FROM job_requests WHERE status = 'pending'").fetchone()[0]
+    r = conn.execute("SELECT * FROM batch_runs ORDER BY id DESC LIMIT 1").fetchone()
+    relations = json.loads(r["notes"] or "{}").get("relations", 0) if r and (r["notes"] or "").startswith("{") else 0
+    last = BatchRun(started_at=r["started_at"], finished_at=r["finished_at"], produced=r["produced"],
+                    rejected=r["rejected"], relations=relations) if r else None
+    return BatchStatus(pending_jobs=pending, last_run=last)
+
+
+def _first_answer(conn: sqlite3.Connection, question_id: int) -> str | None:
+    row = conn.execute(
+        "SELECT chosen FROM attempts WHERE kind = 'question' AND question_id = ? ORDER BY answered_at LIMIT 1",
+        (question_id,),
+    ).fetchone()
+    return row["chosen"] if row else None
 
 
 def _grade(conn: sqlite3.Connection, a: AttemptIn) -> tuple[str | None, bool, int | None]:

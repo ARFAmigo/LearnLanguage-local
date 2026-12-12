@@ -130,7 +130,7 @@ batch_runs(id, started_at, finished_at, produced, rejected, notes)
 | 端點 | 用途 |
 |---|---|
 | `GET /health` | Token、SQLite、Ollama 狀態與可用題包數 |
-| `GET /packs?profile=&limit=` | 下載題包（ready + 尚未 acked 的 delivered） |
+| `GET /packs?profile=&limit=&restore=` | 下載題包（ready + 尚未 acked 的 delivered）；`restore=true` 供重裝或清除資料的手機使用，連已 acked 的題包與已上傳的作答一起還原 |
 | `POST /sync` | 上傳作答、查詞、`acked_pack_ids`；回傳更新後的複習項目 |
 | `GET /words?lang=&since=` | 增量下載詞網 |
 | `POST /jobs/packs` | **只寫入 job_requests**，留給夜間批次，絕不直接喚起 Ollama |

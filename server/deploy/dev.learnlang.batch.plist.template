@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- LearnLanguage question generation. Wakes every 15 minutes; run_batch.py decides whether there is work. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.learnlang.batch</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__UV__</string>
+        <string>run</string>
+        <string>python</string>
+        <string>scripts/run_batch.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__SERVER_DIR__</string>
+    <key>StartInterval</key>
+    <integer>900</integer>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>Nice</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>__SERVER_DIR__/data/logs/batch.log</string>
+    <key>StandardErrorPath</key>
+    <string>__SERVER_DIR__/data/logs/batch.log</string>
+</dict>
+</plist>

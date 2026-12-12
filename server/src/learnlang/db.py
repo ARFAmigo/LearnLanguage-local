@@ -9,7 +9,7 @@ from pathlib import Path
 SERVER_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_DB = SERVER_DIR / "data" / "app.sqlite"
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE words (
@@ -23,6 +23,8 @@ CREATE TABLE words (
     def_source  TEXT NOT NULL CHECK (def_source IN ('ecdict', 'llm', 'manual')),
     attrs_json  TEXT,
     enriched    INTEGER NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL DEFAULT 'learning' CHECK (status IN ('learning', 'known')),  -- set by the user
+    status_at   TEXT,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
     UNIQUE (lang, lemma)
@@ -73,6 +75,8 @@ CREATE TABLE packs (
     profile      TEXT NOT NULL,
     genre        TEXT NOT NULL,
     scene        TEXT,
+    core_word    TEXT,
+    level        TEXT,              -- learner CEFR level the pack was written for (NULL: hand-made)
     title        TEXT,
     passage      TEXT NOT NULL,
     tokens_json  TEXT,                -- reserved for Japanese pre-tokenization
@@ -145,6 +149,13 @@ CREATE TABLE batch_runs (
     rejected    INTEGER NOT NULL DEFAULT 0,
     notes       TEXT
 );
+
+-- small per-user values, e.g. key "level:en-toeic" → {"level": "B1", "source": "placement", "set_at": ...}
+CREATE TABLE settings (
+    key        TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -163,6 +174,27 @@ def connect(path: Path = DEFAULT_DB) -> sqlite3.Connection:
     if version == 0:
         conn.executescript(SCHEMA)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    elif version != SCHEMA_VERSION:
+        return conn
+    if version == 1:
+        conn.execute("ALTER TABLE packs ADD COLUMN core_word TEXT")
+        conn.execute("PRAGMA user_version = 2")
+        version = 2
+    if version == 2:
+        conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL)")
+        conn.execute("PRAGMA user_version = 3")
+        version = 3
+    if version == 3:
+        conn.execute("ALTER TABLE words ADD COLUMN status TEXT NOT NULL DEFAULT 'learning' "
+                     "CHECK (status IN ('learning', 'known'))")
+        conn.execute("ALTER TABLE words ADD COLUMN status_at TEXT")
+        # word payloads gained status/level/forms: make every phone download all words again
+        conn.execute("UPDATE words SET updated_at = ?", (now_iso(),))
+        conn.execute("PRAGMA user_version = 4")
+        version = 4
+    if version == 4:
+        conn.execute("ALTER TABLE packs ADD COLUMN level TEXT")
+        conn.execute("PRAGMA user_version = 5")
+        version = 5
+    if version != SCHEMA_VERSION:
         raise RuntimeError(f"資料庫版本 {version} 與程式版本 {SCHEMA_VERSION} 不符，需要遷移")
     return conn

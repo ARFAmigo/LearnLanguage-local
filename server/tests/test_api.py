@@ -140,3 +140,89 @@ def test_jobs_only_queue(client: TestClient):
     r = client.post("/jobs/packs", json={"count": 3})
     assert r.status_code == 202
     assert r.json()["status"] == "pending"
+
+
+def test_reinstalled_app_can_restore_packs_and_answers(client: TestClient):
+    packs = client.get("/packs").json()
+    q = packs[0]["questions"][0]
+    client.post("/sync", json={
+        "acked_pack_ids": [p["id"] for p in packs],
+        "attempts": [{"client_uuid": str(uuid.uuid4()), "kind": "question", "question_id": q["id"],
+                      "chosen": "B", "answered_at": at()}],
+    })
+    assert client.get("/packs").json() == []  # normal fetch: nothing new
+
+    restored = client.get("/packs", params={"restore": "true"}).json()
+    assert [p["slug"] for p in restored] == ["gold-en-001", "gold-en-002", "gold-en-003"]
+    answered = {x["id"]: x["answered"] for p in restored for x in p["questions"]}
+    assert answered[q["id"]] == "B"
+    assert sum(v is not None for v in answered.values()) == 1
+
+
+def test_placement_and_level_sync(client):
+    r = client.get("/placement")
+    if r.status_code == 503:
+        import pytest
+        pytest.skip("需要 dict_en.sqlite")
+    items = r.json()["items"]
+    assert len(items) == 20
+    assert {i["level"] for i in items} == {"A1", "A2", "B1", "B2", "C1"}
+    for i in items:
+        assert len(i["options"]) == 4 and len(set(i["options"])) == 4 and 0 <= i["answer"] < 4
+
+    assert client.post("/sync", json={}).json()["level"] is None
+    lv = {"level": "B2", "source": "placement", "set_at": "2026-12-13T09:00:00+08:00"}
+    assert client.post("/sync", json={"level": lv}).json()["level"]["level"] == "B2"
+    older = {"level": "A2", "source": "manual", "set_at": "2026-12-12T09:00:00+08:00"}
+    assert client.post("/sync", json={"level": older}).json()["level"]["level"] == "B2"  # newest wins
+
+
+def test_placement_never_leaks_answers(client):
+    r = client.get("/placement")
+    if r.status_code == 503:
+        return
+    items = r.json()["items"]
+    answers = {i["options"][i["answer"]] for i in items}
+    for i in items:
+        wrong = {o for k, o in enumerate(i["options"]) if k != i["answer"]}
+        assert not (wrong & answers)
+
+
+def test_dictionary_and_add_word(client):
+    r = client.get("/dict", params={"q": "went"}).json()
+    assert r["found"] and r["lemma"] == "go" and r["senses"] and r["word_id"] is None
+    assert not client.get("/dict", params={"q": "xyzzyq"}).json()["found"]
+    words = [w["word"] for w in client.get("/dict/suggest", params={"q": "sched"}).json()["words"]]
+    assert "schedule" in words
+
+    w = client.post("/words", json={"word": "went"}).json()
+    assert w["lemma"] == "go" and w["status"] == "learning" and w["forms"]
+    assert client.get("/dict", params={"q": "go"}).json()["word_id"] == w["id"]
+    assert client.post("/words", json={"word": "xyzzyq"}).status_code == 404
+
+
+def test_word_status(client):
+    words = client.get("/words").json()["words"]
+    target = next(w for w in words if w["lemma"] == "postpone")
+    known = {"word_id": target["id"], "status": "known", "set_at": "2026-12-13T09:00:00+08:00"}
+    client.post("/sync", json={"word_status": [known]})
+    assert next(w for w in client.get("/words").json()["words"] if w["id"] == target["id"])["status"] == "known"
+    assert client.get("/health").json()["reviews_due"] == 3  # postpone's review no longer counts
+
+    older = {**known, "status": "learning", "set_at": "2026-12-12T09:00:00+08:00"}
+    client.post("/sync", json={"word_status": [older]})  # stale change is ignored
+    assert next(w for w in client.get("/words").json()["words"] if w["id"] == target["id"])["status"] == "known"
+
+    back = {**known, "status": "learning", "set_at": "2026-12-14T21:00:00+08:00"}
+    items = client.post("/sync", json={"word_status": [back]}).json()["review_items"]
+    assert [i["due_at"] for i in items if i["word_id"] == target["id"]] == ["2026-12-14"]  # due on the phone's date
+
+
+def test_stock_stats_and_cap(client):
+    st = client.post("/sync", json={}).json()["stock"]
+    assert st["cap"] == 1000 and st["total"] == 9 and st["unanswered"] == 9
+    assert {t["key"] for t in st["by_type"]} == {"form_cloze", "context_cloze", "comprehension"}
+    st = client.post("/sync", json={"stock_cap": {"cap": 2000, "set_at": "2026-12-13T08:00:00+08:00"}}).json()["stock"]
+    assert st["cap"] == 2000
+    st = client.post("/sync", json={"stock_cap": {"cap": 300, "set_at": "2026-12-12T08:00:00+08:00"}}).json()["stock"]
+    assert st["cap"] == 2000  # older change ignored

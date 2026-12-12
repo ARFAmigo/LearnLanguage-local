@@ -16,6 +16,12 @@ class QType:
 
 
 @dataclass(frozen=True)
+class Scene:
+    zh: str
+    en: str  # description given to the model
+
+
+@dataclass(frozen=True)
 class Profile:
     id: str
     lang: str
@@ -25,7 +31,7 @@ class Profile:
     passage_min: int
     passage_max: int
     genres: tuple[str, ...]
-    scenes: tuple[str, ...]
+    scenes: tuple[Scene, ...]
     qtypes: dict[str, QType]
 
 
@@ -41,6 +47,6 @@ def load_profile(profile_id: str) -> Profile:
         passage_min=p["min"],
         passage_max=p["max"],
         genres=tuple(p["genres"]),
-        scenes=tuple(data.get("scenes", [])),
+        scenes=tuple(Scene(s["zh"], s["en"]) for s in data.get("scenes", [])),
         qtypes={k: QType(v["label"], tuple(v["errors"])) for k, v in data["qtypes"].items()},
     )

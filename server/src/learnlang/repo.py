@@ -88,10 +88,12 @@ def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: 
     for w in [pack["core_word"], *pack.get("review_words", [])]:
         ensure_word(conn, d, lang, w)
     pack_id = conn.execute(
-        """INSERT INTO packs (slug, profile, genre, scene, title, passage, source, model, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?)""",
-        (pack["slug"], profile_id, pack["genre"], pack.get("scene"), pack.get("title"), pack["passage"],
-         source, model, now),
+        """INSERT INTO packs (slug, profile, genre, scene, core_word, level, title, passage, source, model, status,
+                               created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?)""",
+        (pack["slug"], profile_id, pack["genre"], pack.get("scene"), pack["core_word"], pack.get("level"),
+         pack.get("title"),
+         pack["passage"], source, model, now),
     ).lastrowid
     for q in pack["questions"]:
         t = q.get("target")
@@ -103,4 +105,42 @@ def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: 
             (pack_id, q["qtype"], q["stem"], json.dumps(q["options"], ensure_ascii=False), q["answer"],
              q["explanation_zh"], q.get("evidence"), item_id, fingerprint(q["stem"], q["options"]), now),
         )
+    return True
+
+
+# ── user level ──────────────────────────────────────────────────────────────
+
+def get_level(conn: sqlite3.Connection, profile_id: str) -> dict | None:
+    """{"level": "B1", "source": "placement" | "manual", "set_at": iso} or None if never set."""
+    row = conn.execute("SELECT value_json FROM settings WHERE key = ?", (f"level:{profile_id}",)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def set_level(conn: sqlite3.Connection, profile_id: str, level: str, source: str, set_at: str) -> bool:
+    """Store the level unless a newer one is already stored (phone and server may both change it)."""
+    current = get_level(conn, profile_id)
+    if current and current["set_at"] >= set_at:
+        return False
+    value = json.dumps({"level": level, "source": source, "set_at": set_at})
+    conn.execute(
+        """INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at""",
+        (f"level:{profile_id}", value, db.now_iso()))
+    return True
+
+
+# ── user word status ────────────────────────────────────────────────────────
+
+def set_word_status(conn: sqlite3.Connection, word_id: int, status: str, set_at_utc: str, local_day: str,
+                    server_time: str) -> bool:
+    """'known' takes the word out of review; 'learning' puts it back and makes its items due on local_day.
+    The newest change wins (the phone may send an older one late)."""
+    row = conn.execute("SELECT status_at FROM words WHERE id = ?", (word_id,)).fetchone()
+    if row is None or (row["status_at"] and row["status_at"] >= set_at_utc):
+        return False
+    conn.execute("UPDATE words SET status = ?, status_at = ?, updated_at = ? WHERE id = ?",
+                 (status, set_at_utc, server_time, word_id))
+    if status == "learning":
+        conn.execute("""UPDATE review_items SET due_at = ?, streak = 0, familiar = 0, interval_days = 0,
+                               updated_at = ? WHERE word_id = ?""", (local_day, server_time, word_id))
     return True
