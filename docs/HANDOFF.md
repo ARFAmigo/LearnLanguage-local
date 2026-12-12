@@ -20,7 +20,7 @@
 | 字典 | ECDICT（約 77 萬條，轉成台灣繁中），字典事實標 📖，AI 產生的標 🤖 |
 
 - Repo：https://github.com/ARFAmigo/LearnLanguage-local （本機 `~/LearnLanguage`）
-- 分支：`feat/scaffold-ecdict`，已 push 的最新 commit 是 `c86d74d`
+- 分支：`feat/scaffold-ecdict`（Part 5 已 commit 在 `a067fe0`）
 - PR #1（合併到 main）已開：https://github.com/ARFAmigo/LearnLanguage-local/pull/1 。repo 沒有設定 CI，合併由使用者自己按。
 
 ## 2. 安全規則（必須遵守）
@@ -47,7 +47,7 @@
 - CEFR 單字分級（`levels.py`），推估自 ECDICT。
 - Android：今日、閱讀、詞卡（發音、字典、單字網路）、題庫四個分頁，加上分級測驗和設定。
 
-## 4. 進行中：Part 5 獨立練習（**尚未 commit**）
+## 4. 進行中：Part 5 獨立練習（已 commit `a067fe0`，品質待改善、手機流程未實測）
 
 ### 使用者的需求
 
@@ -106,7 +106,7 @@
    - **文法題可能一題兩解**：例如 "Our contract ____ the delivery date"，regarding 和 concerning 可能都對。可以考慮排除意思相近的選項組合，例如 regarding/concerning、although/though。
    - 之前試跑：8 題約 5 題通過；詞彙題的錯誤選項有時太簡單（例如 doze、marry）。
 2. **讓使用者在手機上試用**（不要代點手機）：打開 App → 按重新整理 → 「今日」頁的「Part 5 單句填空」→ 開始練習 → 交卷。再用 `adb shell run-as dev.learnlang.app cat files/state.json` 確認 `part5Session` 和 `answers` 的狀態。
-3. 確認沒問題後 **commit 並 push** 到 `feat/scaffold-ecdict`。commit 前先檢查沒有 `.env`、資料庫、Token。PR #1 會自動更新。
+3. 品質修好、手機試過後再 **commit 並 push** 到 `feat/scaffold-ecdict`。commit 前先檢查沒有 `.env`、資料庫、Token。PR #1 會自動更新。
 4. 明早看夜間批次的結果：`server/data/logs/batch.log` 裡的「完成：Part 5 N 題（退件 M）…」。
 
 ## 6. 之後的路線（使用者已同意方向，尚未開始）
