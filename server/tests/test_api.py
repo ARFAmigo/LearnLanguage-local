@@ -226,3 +226,26 @@ def test_stock_stats_and_cap(client):
     assert st["cap"] == 2000
     st = client.post("/sync", json={"stock_cap": {"cap": 300, "set_at": "2026-12-12T08:00:00+08:00"}}).json()["stock"]
     assert st["cap"] == 2000  # older change ignored
+
+
+def test_part5_packs_are_fetched_separately(client):
+    from learnlang import db, repo
+    from learnlang.config import get_settings
+    from learnlang.dictionary import Dictionary
+    s = get_settings()
+    conn = db.connect(s.db_path)
+    item = {"slug": "p5-test", "genre": "part5", "scene": "辦公室", "title": "文法", "passage": "",
+            "core_word": None, "review_words": [], "level": "B1",
+            "questions": [{"qtype": "form_cloze", "stem": "Please submit the report ____ Friday.",
+                           "options": [{"text": t, "error_type": "none" if t == "by" else "grammar",
+                                        "reason_zh": "" if t == "by" else "不表示期限"}
+                                       for t in ("by", "in", "on", "at")],
+                           "answer": "A", "explanation_zh": "by 表示期限，在某時間之前完成。", "target": None}]}
+    with conn:
+        repo.insert_pack(conn, Dictionary(s.dict_en_path), "en-toeic", "en", item, source="llm", model="fake")
+    p5 = client.get("/packs", params={"kind": "part5", "limit": 50}).json()
+    reading = client.get("/packs", params={"kind": "reading", "limit": 50}).json()
+    assert [p["genre"] for p in p5] == ["part5"] and p5[0]["passage"] == ""
+    assert all(p["genre"] != "part5" for p in reading) and len(reading) == 3
+    st = client.post("/sync", json={"part5_cap": {"cap": 500, "set_at": "2026-12-13T08:00:00+08:00"}}).json()["stock"]
+    assert st["total"] == 9 and st["part5"]["cap"] == 500 and st["part5"]["unanswered"] == 1

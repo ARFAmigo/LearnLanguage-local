@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.learnlang.app.data.AppState
+import dev.learnlang.app.data.Part5Stock
 import dev.learnlang.app.data.Repository
 import dev.learnlang.app.data.StockCount
 import java.time.OffsetDateTime
@@ -33,7 +34,7 @@ private val CAP_CHOICES = listOf(300 to "300 題", 1000 to "1000 題", 2000 to "
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StockScreen(state: AppState, modifier: Modifier, onSetCap: (Int) -> Unit) {
+fun StockScreen(state: AppState, modifier: Modifier, onSetCap: (Int) -> Unit, onSetPart5Cap: (Int) -> Unit) {
     val st = state.stock
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
            verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -49,7 +50,7 @@ fun StockScreen(state: AppState, modifier: Modifier, onSetCap: (Int) -> Unit) {
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("還沒做的題目", style = MaterialTheme.typography.labelLarge)
+                Text("短文題包：還沒做的題目", style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("${st.unanswered}", fontSize = 36.sp, fontWeight = FontWeight.Bold,
                          color = MaterialTheme.colorScheme.primary)
@@ -81,7 +82,35 @@ fun StockScreen(state: AppState, modifier: Modifier, onSetCap: (Int) -> Unit) {
              style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         HorizontalDivider()
-        Text("依題型", style = MaterialTheme.typography.titleSmall)
+        val p5 = st.part5 ?: Part5Stock()
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Part 5 單句填空（另外計算）", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("${p5.unanswered}", fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                         color = MaterialTheme.colorScheme.primary)
+                    Text("  / ${p5.cap} 題還沒做", style = MaterialTheme.typography.titleMedium,
+                         modifier = Modifier.padding(bottom = 5.dp))
+                }
+                LinearProgressIndicator(progress = { (p5.unanswered / p5.cap.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth())
+                Text("全部 ${p5.total} 題・已做 ${p5.answered} 題" +
+                     (if (p5.answered > 0) "・答對 ${percent(p5.correct, p5.answered)}" else ""),
+                     style = MaterialTheme.typography.bodyMedium)
+                Text("手機上保留 ${Repository.unansweredPart5(state)} 題（最多 ${Repository.KEEP_PART5} 題）。" +
+                     "每晚先出 Part 5，再出短文題包。", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text("Part 5 上限", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(100, 300, 500, 1000).forEach { cap ->
+                FilterChip(selected = p5.cap == cap, onClick = { onSetPart5Cap(cap) }, label = { Text("$cap 題") })
+            }
+        }
+        p5.byKind.forEach { CountRow(it) }
+
+        HorizontalDivider()
+        Text("短文題包・依題型", style = MaterialTheme.typography.titleSmall)
         st.byType.forEach { CountRow(it) }
 
         if (st.byLevel.isNotEmpty()) {
@@ -93,7 +122,8 @@ fun StockScreen(state: AppState, modifier: Modifier, onSetCap: (Int) -> Unit) {
             HorizontalDivider()
             Text("最近的出題紀錄", style = MaterialTheme.typography.titleSmall)
             st.recentRuns.forEach { r ->
-                Text("${localTime(r.startedAt)}　新增 ${r.produced} 組、退件 ${r.rejected} 組" +
+                Text("${localTime(r.startedAt)}　" + (if (r.part5 > 0) "Part 5 ${r.part5} 題、" else "") +
+                     "題包 ${r.produced} 組、退件 ${r.rejected} 組" +
                      (if (r.relations > 0) "、關係字 ${r.relations} 個" else "") + "（${"%.0f".format(r.minutes)} 分鐘）",
                      style = MaterialTheme.typography.bodySmall)
             }

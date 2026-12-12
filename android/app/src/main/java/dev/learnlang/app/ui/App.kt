@@ -82,6 +82,7 @@ fun App(vm: AppViewModel = viewModel()) {
     var showSettings by remember { mutableStateOf(false) }
     val notice by vm.notice.collectAsStateWithLifecycle()
     val placement by vm.placement.collectAsStateWithLifecycle()
+    val part5Open by vm.part5Open.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
         notice?.let { snackbar.showSnackbar(it); vm.clearNotice() }
@@ -113,8 +114,8 @@ fun App(vm: AppViewModel = viewModel()) {
                 NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t; if (t != Tab.Read) openPackId = null },
+                            selected = tab == t && !part5Open,
+                            onClick = { tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
                             icon = { Icon(t.icon, t.label) },
                             label = { Text(t.label) },
                         )
@@ -127,10 +128,15 @@ fun App(vm: AppViewModel = viewModel()) {
             if (p != null) {
                 PlacementScreen(p, modifier, onRetry = vm::openPlacement, onClose = vm::closePlacement,
                                 onFinish = vm::finishPlacement)
+            } else if (part5Open && state.part5Session != null) {
+                Part5Screen(state, modifier, Part5Actions(
+                    choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
+                    save = vm::savePart5Time, leave = vm::leavePart5, close = vm::closePart5,
+                ))
             } else when (tab) {
                 Tab.Today -> TodayScreen(state, modifier, onGrade = vm::grade,
                                          onOpenReading = { tab = Tab.Read }, onRequestPacks = vm::requestPacks,
-                                         onOpenPlacement = vm::openPlacement)
+                                         onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
                 Tab.Read -> {
                     val pack = state.packs.firstOrNull { it.id == openPackId }
                     if (pack == null) {
@@ -144,12 +150,13 @@ fun App(vm: AppViewModel = viewModel()) {
                     speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
                     lookup = vm::lookupDict, suggest = vm::suggest,
                 ))
-                Tab.Stock -> StockScreen(state, modifier, onSetCap = vm::setStockCap)
+                Tab.Stock -> StockScreen(state, modifier, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap)
             }
         }
 
         if (showSettings) {
-            SettingsDialog(state.serverUrl, state.token, state.syncIntervalHours, state.level?.level,
+            SettingsDialog(state.serverUrl, state.token, state.syncIntervalHours, state.level?.level, state.part5Size,
+                           onPart5Size = vm::setPart5Size,
                            onDismiss = { showSettings = false },
                            onSave = { url, token, hours -> vm.saveSettings(url, token, hours); showSettings = false },
                            onLevel = vm::setLevelManually,
@@ -176,7 +183,8 @@ private fun syncLabel(sync: SyncStatus, pending: Int, lastSyncAt: String?): Stri
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsDialog(url: String, token: String, syncHours: Int, level: String?, onDismiss: () -> Unit,
+private fun SettingsDialog(url: String, token: String, syncHours: Int, level: String?, part5Size: Int,
+                           onPart5Size: (Int) -> Unit, onDismiss: () -> Unit,
                            onSave: (String, String, Int) -> Unit, onLevel: (String) -> Unit, onRetest: () -> Unit) {
     var u by remember { mutableStateOf(url) }
     var t by remember { mutableStateOf(token) }
@@ -193,6 +201,14 @@ private fun SettingsDialog(url: String, token: String, syncHours: Int, level: St
                     }
                 }
                 TextButton(onClick = onRetest) { Text(if (level == null) "做分級測驗" else "重新做分級測驗") }
+                Text("每次練習題數", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                Text("Part 5 單句填空", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 15, 20, 30).forEach { n ->
+                        FilterChip(selected = part5Size == n, onClick = { onPart5Size(n) }, label = { Text("$n 題") })
+                    }
+                }
+                Text("做完這幾題就交卷看詳解。正式考試 Part 5 是 30 題。", style = MaterialTheme.typography.bodySmall)
                 Text("連線", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 OutlinedTextField(u, { u = it }, label = { Text("伺服器網址") }, singleLine = true)
                 Text("USB 開發：http://127.0.0.1:8000（需 adb reverse）\nTailscale：https://<Mac 名稱>.<tailnet>.ts.net",

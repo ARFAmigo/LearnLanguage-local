@@ -25,12 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.learnlang.app.data.AppState
+import dev.learnlang.app.data.Repository
 import dev.learnlang.app.data.ReviewItem
 import java.time.LocalDate
 
 @Composable
 fun TodayScreen(state: AppState, modifier: Modifier, onGrade: (ReviewItem, Boolean) -> Unit, onOpenReading: () -> Unit,
-                onRequestPacks: () -> Unit, onOpenPlacement: () -> Unit) {
+                onRequestPacks: () -> Unit, onOpenPlacement: () -> Unit, onOpenPart5: () -> Unit) {
     val today = LocalDate.now().toString()
     val known = state.words.filter { it.status == "known" }.map { it.id }.toSet()
     val due = state.reviewItems.filter { it.dueAt <= today && state.reviewedOn[it.id] != today && it.wordId !in known }
@@ -65,6 +66,9 @@ fun TodayScreen(state: AppState, modifier: Modifier, onGrade: (ReviewItem, Boole
         }
 
         HorizontalDivider()
+        Part5Card(state, onOpenPart5)
+
+        HorizontalDivider()
         Text("閱讀", style = MaterialTheme.typography.titleMedium)
         Text(if (unreadPacks > 0) "還有 $unreadPacks 篇短文沒做完" else "題包都做完了，同步後會有新的",
              style = MaterialTheme.typography.bodyMedium)
@@ -72,6 +76,29 @@ fun TodayScreen(state: AppState, modifier: Modifier, onGrade: (ReviewItem, Boole
 
         HorizontalDivider()
         GenerationCard(state, onRequestPacks)
+    }
+}
+
+@Composable
+private fun Part5Card(state: AppState, onOpen: () -> Unit) {
+    val session = state.part5Session?.takeIf { it.submittedAt == null }
+    val onPhone = Repository.unansweredPart5(state)
+    Text("Part 5 單句填空", style = MaterialTheme.typography.titleMedium)
+    when {
+        session != null -> {
+            Text("上次的 ${session.questionIds.size} 題還沒交卷（已答 ${session.draft.size} 題）",
+                 style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onOpen) { Text("繼續作答") }
+        }
+        onPhone > 0 -> {
+            val n = minOf(state.part5Size, onPhone)
+            Text("一次 $n 題，全部做完再交卷看詳解。手機上還有 $onPhone 題。" +
+                 (if (onPhone < state.part5Size) "（不足 ${state.part5Size} 題，同步後會補）" else ""),
+                 style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onOpen) { Text("開始練習（$n 題）") }
+        }
+        else -> Text("還沒有 Part 5 題目。Mac 每晚 02:00 起會出題，早上同步後就有。",
+                     style = MaterialTheme.typography.bodyMedium)
     }
 }
 

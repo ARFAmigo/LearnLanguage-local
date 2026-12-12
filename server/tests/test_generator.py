@@ -119,6 +119,8 @@ def test_synonym_distractor_is_rejected(d):
 
 def test_batch_run_inserts_packs_and_unloads(d, tmp_path, monkeypatch):
     conn = db.connect(tmp_path / "app.sqlite")
+    from learnlang import stock
+    stock.set_cap(conn, "en-toeic", 0, "2026-12-13T00:00:00+00:00", part5=True)  # Part 5 off: packs only
     monkeypatch.setattr(batch, "plan_packs", lambda *a, **k: [plan()])
     llm = FakeLLM()
     summary = batch.run(conn, d, load_profile("en-toeic"), llm, 1, random.Random(0))
@@ -150,6 +152,7 @@ def test_cap_stops_generation(d, tmp_path, monkeypatch):
     night = datetime(2026, 12, 13, 2, 30)
     from learnlang import stock
     stock.set_cap(conn, "en-toeic", 3, "2026-12-13T00:00:00+00:00")
+    stock.set_cap(conn, "en-toeic", 0, "2026-12-13T00:00:00+00:00", part5=True)
     monkeypatch.setattr(batch, "plan_packs", lambda *a, **k: [plan(), plan(), plan()])
     with conn:
         conn.execute("UPDATE words SET enriched = 1")

@@ -17,8 +17,9 @@ class ApiException(val code: Int, message: String) : Exception(message)
 /** Blocking HTTP client; call from Dispatchers.IO. */
 class Api(private val baseUrl: String, private val token: String) {
 
-    fun packs(limit: Int = 10, restore: Boolean = false): List<Pack> =
-        AppJson.decodeFromString(request("GET", "/packs?limit=$limit&restore=$restore"))
+    /** kind: "reading" (passage packs) or "part5" (standalone questions). */
+    fun packs(limit: Int = 10, restore: Boolean = false, kind: String = "reading"): List<Pack> =
+        AppJson.decodeFromString(request("GET", "/packs?limit=$limit&restore=$restore&kind=$kind"))
 
     fun sync(body: SyncRequest): SyncResponse =
         AppJson.decodeFromString(request("POST", "/sync", AppJson.encodeToString(body)))

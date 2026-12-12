@@ -61,8 +61,9 @@ def main() -> int:
     log.info("時間上限 %.0f 分鐘", budget / 60)
     summary = batch.run(conn, Dictionary(settings.dict_en_path), profile, llm, decision.count,
                         random.Random(args.seed), budget_s=budget, finish_jobs=batch.in_night(now) or args.force)
-    log.info("完成：產生 %d 組、退件 %d 組、補了 %d 個字的 %d 個關係字、耗時 %.1f 分鐘", summary["produced"],
-             summary["rejected"], summary["enriched_words"], summary["relations"], summary["minutes"])
+    log.info("完成：Part 5 %d 題（退件 %d）、題包 %d 組（退件 %d）、%d 個字的 %d 個關係字、耗時 %.1f 分鐘",
+             summary["part5"], summary["part5_rejected"], summary["produced"], summary["rejected"],
+             summary["enriched_words"], summary["relations"], summary["minutes"])
     for note in summary["notes"]:
         log.info("  退件原因 %s", note)
     return 0

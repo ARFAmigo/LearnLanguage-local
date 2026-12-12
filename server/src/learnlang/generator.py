@@ -247,7 +247,7 @@ def _content(text: str) -> set[str]:
 
 def _explanation_ok(text: str) -> bool:
     t = text.strip()
-    return len(t) >= 20 and not t.endswith(("，", ",", "、", "：", ":"))
+    return len(t) >= 10 and not t.endswith(("，", ",", "、", "：", ":"))
 
 
 def _copies_passage(text: str, passage: str, n: int = 5) -> bool:

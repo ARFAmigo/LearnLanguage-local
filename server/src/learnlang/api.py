@@ -161,6 +161,7 @@ class StockCapIn(BaseModel):
 class SyncIn(BaseModel):
     level: LevelIO | None = None
     stock_cap: StockCapIn | None = None
+    part5_cap: StockCapIn | None = None
     word_status: list[WordStatusIn] = []
     attempts: list[AttemptIn] = []
     lookups: list[LookupIn] = []
@@ -283,15 +284,17 @@ def health(conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_settin
 @app.get("/packs")
 def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
               profile: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 10,
-              restore: bool = False) -> list[PackOut]:
+              restore: bool = False, kind: Literal["all", "reading", "part5"] = "all") -> list[PackOut]:
     """Packs not yet acknowledged by the phone. Fetching again returns the same packs until /sync acks them.
 
-    restore=true is for a phone that lost its local data (reinstall, cleared storage): it also returns packs
+    kind picks reading packs (passage + questions) or standalone Part 5 questions; the phone keeps a separate
+    number of each. restore=true is for a phone that lost its local data (reinstall, cleared storage): it also returns packs
     the phone had already acknowledged, each question carrying the answer that was uploaded for it.
     """
     statuses = ("ready", "delivered", "acked") if restore else ("ready", "delivered")
+    genre = {"all": "", "reading": "AND genre != 'part5'", "part5": "AND genre = 'part5'"}[kind]
     rows = conn.execute(
-        f"""SELECT * FROM packs WHERE profile = ? AND status IN ({",".join("?" * len(statuses))})
+        f"""SELECT * FROM packs WHERE profile = ? AND status IN ({",".join("?" * len(statuses))}) {genre}
             ORDER BY created_at, id LIMIT ?""",
         (profile or settings.default_profile, *statuses, limit),
     ).fetchall()
@@ -351,6 +354,9 @@ def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depend
 
         if body.stock_cap:
             stock_mod.set_cap(conn, settings.default_profile, body.stock_cap.cap, _utc(body.stock_cap.set_at))
+        if body.part5_cap:
+            stock_mod.set_cap(conn, settings.default_profile, body.part5_cap.cap, _utc(body.part5_cap.set_at),
+                              part5=True)
 
         if body.level:
             repo.set_level(conn, settings.default_profile, body.level.level, body.level.source,

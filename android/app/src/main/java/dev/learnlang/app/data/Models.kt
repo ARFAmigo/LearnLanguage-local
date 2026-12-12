@@ -181,6 +181,18 @@ data class RunStat(
     val rejected: Int = 0,
     val relations: Int = 0,
     val minutes: Double = 0.0,
+    val part5: Int = 0,
+)
+
+/** Standalone Part 5 questions on the Mac (separate cap from reading packs). */
+@Serializable
+data class Part5Stock(
+    val cap: Int = 300,
+    val total: Int = 0,
+    val unanswered: Int = 0,
+    val answered: Int = 0,
+    val correct: Int = 0,
+    @SerialName("by_kind") val byKind: List<StockCount> = emptyList(),
 )
 
 /** Question stock on the Mac (all packs, not only the ones on this phone). */
@@ -194,6 +206,7 @@ data class StockStats(
     @SerialName("by_type") val byType: List<StockCount> = emptyList(),
     @SerialName("by_level") val byLevel: List<StockCount> = emptyList(),
     @SerialName("recent_runs") val recentRuns: List<RunStat> = emptyList(),
+    val part5: Part5Stock? = null,
 )
 
 @Serializable
@@ -202,6 +215,7 @@ data class StockCapIn(val cap: Int, @SerialName("set_at") val setAt: String)
 @Serializable
 data class SyncRequest(
     @SerialName("stock_cap") val stockCap: StockCapIn? = null,
+    @SerialName("part5_cap") val part5Cap: StockCapIn? = null,
     val level: LevelIO? = null,
     @SerialName("word_status") val wordStatus: List<WordStatusIn> = emptyList(),
     val attempts: List<AttemptIn> = emptyList(),
@@ -285,4 +299,20 @@ data class AppState(
     val pendingWordStatus: List<WordStatusIn> = emptyList(),
     val stock: StockStats? = null,
     val pendingStockCap: StockCapIn? = null,
+    // Part 5: standalone questions, answered in sets of part5Size and graded together ("交卷")
+    val part5Items: List<Pack> = emptyList(),
+    val part5Size: Int = 5,
+    val part5Session: Part5Session? = null,
+    val pendingPart5Cap: StockCapIn? = null,
+)
+
+/** One Part 5 set in progress; survives leaving the app until it is handed in. */
+@Serializable
+data class Part5Session(
+    val questionIds: List<Int>,
+    val draft: Map<Int, String> = emptyMap(), // questionId -> letter, changeable until submitted
+    val current: Int = 0,
+    val elapsedSec: Int = 0,                  // time spent on this screen only (not while the app is closed)
+    val startedAt: String,
+    val submittedAt: String? = null,
 )

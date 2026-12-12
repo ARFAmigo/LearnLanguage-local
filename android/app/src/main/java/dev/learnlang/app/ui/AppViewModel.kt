@@ -135,6 +135,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ── Part 5 ──────────────────────────────────────────────────────────────
+
+    private val _part5Open = MutableStateFlow(false)
+    val part5Open: StateFlow<Boolean> = _part5Open.asStateFlow()
+
+    fun openPart5() = viewModelScope.launch {
+        repo.startPart5()
+        if (state.value.part5Session != null) _part5Open.value = true
+        else _notice.value = "手機上沒有 Part 5 題目了，同步後就會補上"
+    }
+
+    /** Leaves the screen; an unfinished set stays saved for later. */
+    fun leavePart5(elapsedSec: Int) = viewModelScope.launch {  // -1: time is saved by the screen itself
+        if (elapsedSec >= 0) repo.updatePart5 { it.copy(elapsedSec = elapsedSec) }
+        _part5Open.value = false
+    }
+
+    fun savePart5Time(elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(elapsedSec = elapsedSec) }
+    }
+
+    fun choosePart5(questionId: Int, letter: String, elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(draft = it.draft + (questionId to letter), elapsedSec = elapsedSec) }
+    }
+
+    fun gotoPart5(index: Int, elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(current = index, elapsedSec = elapsedSec) }
+    }
+
+    fun submitPart5(elapsedSec: Int) = viewModelScope.launch {
+        repo.submitPart5(elapsedSec)
+        runCatching { repo.sync() } // upload answers and refill questions
+    }
+
+    fun closePart5(again: Boolean) = viewModelScope.launch {
+        repo.closePart5()
+        _part5Open.value = false
+        if (again) openPart5()
+    }
+
+    fun setPart5Size(n: Int) = viewModelScope.launch { repo.setPart5Size(n) }
+
+    fun setPart5Cap(cap: Int) = viewModelScope.launch {
+        repo.setPart5Cap(cap)
+        runCatching { repo.sync() }
+    }
+
     fun answer(q: Question, chosen: String) = viewModelScope.launch { repo.answerQuestion(q, chosen) }
     fun grade(item: ReviewItem, recalled: Boolean) = viewModelScope.launch { repo.gradeReview(item, recalled) }
     fun lookup(word: String, sentence: String?, packId: Int?) = viewModelScope.launch { repo.addLookup(word, sentence, packId) }
