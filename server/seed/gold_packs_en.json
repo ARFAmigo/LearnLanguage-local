@@ -1,0 +1,185 @@
+{
+  "profile": "en-toeic",
+  "packs": [
+    {
+      "slug": "gold-en-001",
+      "genre": "email",
+      "scene": "外部廠商往來信件",
+      "title": "Subject: Updated BIOS package for the X12 board",
+      "passage": "Hi Daniel,\n\nThank you for sending the BIOS package last Friday. Our validation team ran the full test suite over the weekend. Most items passed, but the secure boot settings do not comply with the security specification we shared in March. [[B1]], two power-saving options are still enabled by default, which our customers have asked us to disable.\n\nCould you issue an updated firmware package that fixes both problems? Please also include a short change log so our engineers can confirm each fix quickly.\n\nBecause of these issues, we have postponed the pilot build from June 3 to June 17. To keep the new schedule, we need the corrected package by June 10 at the latest.\n\nLet me know if you have any questions about the specification.\n\nBest regards,\nMei-Ling Chen\nPlatform Engineering",
+      "core_word": "comply",
+      "review_words": ["issue", "postpone"],
+      "questions": [
+        {
+          "qtype": "form_cloze",
+          "stem": "All visitors must comply ____ the museum's photography rules.",
+          "options": [
+            {"text": "to", "error_type": "collocation", "reason_zh": "comply to 是常見誤用；標準搭配是 comply with（遵守）。"},
+            {"text": "for", "error_type": "collocation", "reason_zh": "comply 不接 for，comply for 不是正確搭配。"},
+            {"text": "with", "error_type": "none", "reason_zh": ""},
+            {"text": "about", "error_type": "collocation", "reason_zh": "comply 不接 about，comply about 不是正確搭配。"}
+          ],
+          "answer": "C",
+          "explanation_zh": "comply（遵守、符合）是不及物動詞，後面要接受詞時固定用介係詞 with：comply with + 規定／標準。本句意思是「所有參觀者都必須遵守博物館的攝影規定」。可以對照 follow the rules、obey the rules：obey 直接接受詞，不需要介係詞。",
+          "target": {
+            "lemma": "comply",
+            "kind": "edge",
+            "edge_type": "collocation",
+            "edge_target": "comply with",
+            "note_zh": "遵守、符合（規定、標準）",
+            "review": {"cloze": "The secure boot settings do not comply ____ the security specification.", "answer": "with"}
+          }
+        },
+        {
+          "qtype": "context_cloze",
+          "stem": "Choose the best word or phrase to fill in [[B1]].",
+          "options": [
+            {"text": "However", "error_type": "contrast", "reason_zh": "However 表示轉折，但前後兩句都在說「沒通過的問題」，是同方向的累加，不是相反。"},
+            {"text": "In addition", "error_type": "none", "reason_zh": ""},
+            {"text": "Therefore", "error_type": "contrast", "reason_zh": "Therefore 表示因果，但「省電選項預設開啟」不是「安全開機不符規格」造成的結果。"},
+            {"text": "Instead", "error_type": "contrast", "reason_zh": "Instead 表示「取而代之」，但後句不是在替代前句，而是補充另一個問題。"}
+          ],
+          "answer": "B",
+          "explanation_zh": "空格前一句指出第一個問題（安全開機設定不符規格），空格後一句指出第二個問題（兩個省電選項仍然預設開啟）。兩句是同方向的「再補充一點」，所以用 In addition（此外）。下一段的 fixes both problems 也證實前面列了兩個問題。",
+          "target": null
+        },
+        {
+          "qtype": "comprehension",
+          "stem": "What is indicated about the pilot build?",
+          "options": [
+            {"text": "It will start two weeks later than planned.", "error_type": "none", "reason_zh": ""},
+            {"text": "It has been canceled.", "error_type": "unsupported", "reason_zh": "信中說的是 postponed（延期），不是取消（canceled）。"},
+            {"text": "It passed all validation tests.", "error_type": "unsupported", "reason_zh": "原文說的是 BIOS 套件「大部分項目」通過（Most items passed），不是試產全部通過。"},
+            {"text": "It will begin on June 10.", "error_type": "unsupported", "reason_zh": "June 10 是修正版套件的交付期限，不是試產日期。"}
+          ],
+          "answer": "A",
+          "explanation_zh": "原文說 we have postponed the pilot build from June 3 to June 17：試產從 6 月 3 日延到 6 月 17 日，正好晚兩週。選項 A 用 start two weeks later than planned 換句話說了 postpone（延期）。",
+          "evidence": "we have postponed the pilot build from June 3 to June 17",
+          "target": {
+            "lemma": "postpone",
+            "kind": "sense",
+            "sense_idx": 0,
+            "review": {"cloze": "Because of these issues, we have ____ the pilot build from June 3 to June 17.", "answer": "postponed"}
+          }
+        }
+      ]
+    },
+    {
+      "slug": "gold-en-002",
+      "genre": "notice",
+      "scene": "跨部門技術溝通",
+      "title": "New Process for Travel Expense Reimbursement",
+      "passage": "Starting July 1, all travel expense claims must be submitted through the new FinancePortal system. Paper forms will no longer be accepted.\n\nTo receive reimbursement, employees should upload clear photos of all receipts within 30 days of returning from a trip. Claims submitted after this period will be reviewed only with a manager's written approval. Claims for international trips must also include the exchange rate used on the day of purchase.\n\nPlease note that not every expense is reimbursable. The company will reimburse hotel stays, train tickets, and meals with clients, [[B1]] personal purchases such as souvenirs or camera equipment are not covered.\n\nMost claims will be processed within ten business days. If you have questions about a specific expense, please contact the Finance team at extension 4120 before you submit your claim.",
+      "core_word": "reimburse",
+      "review_words": ["submit", "process"],
+      "questions": [
+        {
+          "qtype": "form_cloze",
+          "stem": "Employees who travel to meet clients are eligible for full ____ of their hotel costs.",
+          "options": [
+            {"text": "reimburse", "error_type": "form", "reason_zh": "reimburse 是動詞；空格前有形容詞 full、後面接 of，這裡需要名詞。"},
+            {"text": "reimbursable", "error_type": "form", "reason_zh": "reimbursable 是形容詞（可報銷的），不能放在 full 後面當名詞用。"},
+            {"text": "reimbursed", "error_type": "form", "reason_zh": "reimbursed 是過去式／過去分詞，不能當名詞。"},
+            {"text": "reimbursement", "error_type": "none", "reason_zh": ""}
+          ],
+          "answer": "D",
+          "explanation_zh": "be eligible for + 名詞（有資格獲得…）。空格前是形容詞 full，後面接 of their hotel costs，所以要填名詞 reimbursement（報銷、償還）。詞族：reimburse (v.) 報銷 → reimbursement (n.) 報銷 → reimbursable (a.) 可報銷的。",
+          "target": {
+            "lemma": "reimburse",
+            "kind": "edge",
+            "edge_type": "family",
+            "edge_target": "reimbursement",
+            "edge_target_pos": "n.",
+            "note_zh": "名詞：報銷、償還",
+            "review": {"cloze": "To receive ____, employees should upload clear photos of all receipts.", "answer": "reimbursement"}
+          }
+        },
+        {
+          "qtype": "context_cloze",
+          "stem": "Choose the best word or phrase to fill in [[B1]].",
+          "options": [
+            {"text": "because", "error_type": "contrast", "reason_zh": "because 表示原因，但「個人消費不給付」不是「公司給付住宿和交通」的原因。"},
+            {"text": "while", "error_type": "none", "reason_zh": ""},
+            {"text": "so", "error_type": "contrast", "reason_zh": "so 表示結果，但前後兩件事沒有因果關係。"},
+            {"text": "unless", "error_type": "contrast", "reason_zh": "unless 表示「除非」，放進句子會變成「公司會給付住宿…，除非個人消費不給付」，語意不通。"}
+          ],
+          "answer": "B",
+          "explanation_zh": "空格前說公司會給付的項目（住宿、火車票、和客戶用餐），空格後說不給付的項目（紀念品、相機器材），前後是對比，所以用 while（而、然而）。前一句 not every expense is reimbursable 也預告了接下來要對比「給付」和「不給付」。",
+          "target": null
+        },
+        {
+          "qtype": "comprehension",
+          "stem": "What is true about a claim submitted 40 days after a trip?",
+          "options": [
+            {"text": "It will be rejected automatically.", "error_type": "unsupported", "reason_zh": "原文沒有說會自動退件，而是需要主管書面核准才會審核。"},
+            {"text": "It must be submitted on a paper form.", "error_type": "unsupported", "reason_zh": "7 月 1 日起不再接受紙本表單。"},
+            {"text": "It needs written approval from a manager.", "error_type": "none", "reason_zh": ""},
+            {"text": "It can include the cost of souvenirs.", "error_type": "unsupported", "reason_zh": "紀念品屬於個人消費，不在給付範圍內，而且和送件時間無關。"}
+          ],
+          "answer": "C",
+          "explanation_zh": "規定是返回後 30 天內上傳收據；40 天已經超過期限（after this period），這類申請只有在主管書面核准下才會審核。選項 C 把 a manager's written approval 換句話說成 written approval from a manager。",
+          "evidence": "Claims submitted after this period will be reviewed only with a manager's written approval.",
+          "target": null
+        }
+      ]
+    },
+    {
+      "slug": "gold-en-003",
+      "genre": "chat",
+      "scene": "日常旅遊攝影紀錄",
+      "title": "Photo trip to Hualien",
+      "passage": "Kenji Wu (7:42 P.M.): Hi Amy, I've finished the itinerary for our photo trip to Hualien. Day 1 is the Taroko Gorge trail, and Day 2 is the coast.\nAmy Lin (7:44 P.M.): Great! Did you book a place to stay?\nKenji Wu (7:45 P.M.): Yes, I made a reservation at a guesthouse near the station. It has free parking and a balcony facing the mountains.\nAmy Lin (7:47 P.M.): Perfect. What time do we need to start on Day 2?\nKenji Wu (7:48 P.M.): We should leave the guesthouse by 5:30 A.M. [[B1]], we'll miss the sunrise at Qixingtan Beach.\nAmy Lin (7:50 P.M.): That's early, but it'll be worth it. Should I bring my tripod?\nKenji Wu (7:51 P.M.): Definitely. The light changes quickly at dawn, and a tripod will help you keep the shots sharp. Also, pack a rain jacket. The forecast says there might be light showers in the afternoon.\nAmy Lin (7:53 P.M.): Got it. I'll charge all my batteries tonight.",
+      "core_word": "reservation",
+      "review_words": ["itinerary", "forecast"],
+      "questions": [
+        {
+          "qtype": "form_cloze",
+          "stem": "The marketing team has ____ a reservation for twelve people at the hotel restaurant.",
+          "options": [
+            {"text": "made", "error_type": "none", "reason_zh": ""},
+            {"text": "done", "error_type": "collocation", "reason_zh": "do 不和 reservation 搭配；「預約」固定用 make a reservation。"},
+            {"text": "taken", "error_type": "collocation", "reason_zh": "take a reservation 是店家「接受預約」的說法；行銷團隊是訂位的一方，要用 make。"},
+            {"text": "put", "error_type": "collocation", "reason_zh": "put 不和 reservation 搭配。"}
+          ],
+          "answer": "A",
+          "explanation_zh": "「預約、訂位」的固定搭配是 make a reservation，也可以說 book a table。主詞是訂位的一方（行銷團隊），所以用現在完成式 has made。",
+          "target": {
+            "lemma": "reservation",
+            "kind": "edge",
+            "edge_type": "collocation",
+            "edge_target": "make a reservation",
+            "note_zh": "預約、訂位",
+            "review": {"cloze": "I ____ a reservation at a guesthouse near the station.", "answer": "made"}
+          }
+        },
+        {
+          "qtype": "context_cloze",
+          "stem": "Choose the best word or phrase to fill in [[B1]].",
+          "options": [
+            {"text": "Moreover", "error_type": "contrast", "reason_zh": "Moreover 表示「此外」的累加，但後句是在說「不早點出發的後果」，不是補充另一件事。"},
+            {"text": "Therefore", "error_type": "contrast", "reason_zh": "Therefore 表示「因此」，但錯過日出不是「5:30 出發」造成的結果，正好相反。"},
+            {"text": "Meanwhile", "error_type": "contrast", "reason_zh": "Meanwhile 表示「同時」，但前後兩件事不是同時發生的。"},
+            {"text": "Otherwise", "error_type": "none", "reason_zh": ""}
+          ],
+          "answer": "D",
+          "explanation_zh": "前句說「我們應該 5:30 前離開民宿」，後句說「我們會錯過日出」。兩句的關係是「如果不這樣做，就會…」，所以用 Otherwise（否則）。",
+          "target": null
+        },
+        {
+          "qtype": "comprehension",
+          "stem": "Why does Mr. Wu suggest bringing a tripod?",
+          "options": [
+            {"text": "The trail is too steep for holding a camera.", "error_type": "unsupported", "reason_zh": "原文沒有提到步道陡峭或無法手持相機。"},
+            {"text": "It will help take steady photos while the light changes.", "error_type": "none", "reason_zh": ""},
+            {"text": "It might rain in the afternoon.", "error_type": "unsupported", "reason_zh": "下午可能下雨是建議帶雨衣的原因，不是帶腳架的原因。"},
+            {"text": "The balcony is a good place for photos.", "error_type": "unsupported", "reason_zh": "陽台面山是在介紹民宿，和帶腳架的理由無關。"}
+          ],
+          "answer": "B",
+          "explanation_zh": "吳先生說黎明時光線變化很快，腳架能讓照片保持清晰。選項 B 把 keep the shots sharp 換句話說成 take steady photos。",
+          "evidence": "The light changes quickly at dawn, and a tripod will help you keep the shots sharp.",
+          "target": null
+        }
+      ]
+    }
+  ]
+}

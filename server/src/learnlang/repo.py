@@ -1,0 +1,106 @@
+"""Write helpers shared by seed scripts, the API and (later) the nightly batch."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import asdict
+from datetime import date
+
+from learnlang import db
+from learnlang.dictionary import Dictionary
+from learnlang.validate import fingerprint
+
+
+def ensure_word(conn: sqlite3.Connection, d: Dictionary, lang: str, word: str) -> int | None:
+    """Return the id of the word node for `word` (resolved to its lemma), creating it from ECDICT.
+
+    Returns None when the dictionary does not know the word (the nightly batch handles those).
+    """
+    entry = d.lookup(word).lemma
+    if entry is None:
+        return None
+    row = conn.execute("SELECT id FROM words WHERE lang = ? AND lemma = ?", (lang, entry.word)).fetchone()
+    if row:
+        return row["id"]
+    now = db.now_iso()
+    senses = [asdict(s) for s in entry.senses]
+    return conn.execute(
+        """INSERT INTO words (lang, lemma, pos, phonetic, senses_json, def_source, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'ecdict', ?, ?)""",
+        (lang, entry.word, senses[0]["pos"] if senses else None, entry.phonetic,
+         json.dumps(senses, ensure_ascii=False), now, now),
+    ).lastrowid
+
+
+def ensure_edge(conn: sqlite3.Connection, word_id: int, t: dict, example: str | None, source: str) -> int:
+    key = (word_id, t["edge_type"], t["edge_target"], t.get("edge_target_pos", ""))
+    row = conn.execute(
+        "SELECT id FROM edges WHERE word_id = ? AND type = ? AND target = ? AND target_pos = ?", key
+    ).fetchone()
+    if row:
+        return row["id"]
+    now = db.now_iso()
+    edge_id = conn.execute(
+        """INSERT INTO edges (word_id, type, target, target_pos, note_zh, example, source, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (*key, t.get("note_zh"), example, source, now),
+    ).lastrowid
+    conn.execute("UPDATE words SET updated_at = ? WHERE id = ?", (now, word_id))  # so GET /words?since= sees it
+    return edge_id
+
+
+def ensure_review_item(conn: sqlite3.Connection, d: Dictionary, lang: str, t: dict,
+                       context: str | None, source: str) -> int:
+    word_id = ensure_word(conn, d, lang, t["lemma"])
+    if word_id is None:
+        raise ValueError(f"字典查不到 {t['lemma']}")
+    review = t["review"]
+    if t["kind"] == "edge":
+        edge_id = ensure_edge(conn, word_id, t, review["cloze"].replace("____", review["answer"]), source)
+        sense_idx = None
+        row = conn.execute("SELECT id FROM review_items WHERE kind = 'edge' AND edge_id = ?", (edge_id,)).fetchone()
+    else:
+        edge_id = None
+        sense_idx = t["sense_idx"]
+        row = conn.execute(
+            "SELECT id FROM review_items WHERE kind = 'sense' AND word_id = ? AND sense_idx = ?", (word_id, sense_idx)
+        ).fetchone()
+    if row:
+        return row["id"]
+    now = db.now_iso()
+    return conn.execute(
+        """INSERT INTO review_items (word_id, kind, sense_idx, edge_id, cloze, answer, context_sentence,
+                                     due_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (word_id, t["kind"], sense_idx, edge_id, review["cloze"], review["answer"], context,
+         date.today().isoformat(), now, now),
+    ).lastrowid
+
+
+def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: str, pack: dict,
+                source: str = "manual", model: str | None = None) -> bool:
+    """Insert a validated pack. Returns False when a pack with the same slug already exists."""
+    if conn.execute("SELECT 1 FROM packs WHERE slug = ?", (pack["slug"],)).fetchone():
+        return False
+    now = db.now_iso()
+    edge_source = "manual" if source == "manual" else "llm"
+    for w in [pack["core_word"], *pack.get("review_words", [])]:
+        ensure_word(conn, d, lang, w)
+    pack_id = conn.execute(
+        """INSERT INTO packs (slug, profile, genre, scene, title, passage, source, model, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?)""",
+        (pack["slug"], profile_id, pack["genre"], pack.get("scene"), pack.get("title"), pack["passage"],
+         source, model, now),
+    ).lastrowid
+    for q in pack["questions"]:
+        t = q.get("target")
+        item_id = ensure_review_item(conn, d, lang, t, q.get("evidence"), edge_source) if t else None
+        conn.execute(
+            """INSERT INTO questions (pack_id, qtype, stem, options_json, answer, explanation_zh, evidence,
+                                      target_item_id, fingerprint, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (pack_id, q["qtype"], q["stem"], json.dumps(q["options"], ensure_ascii=False), q["answer"],
+             q["explanation_zh"], q.get("evidence"), item_id, fingerprint(q["stem"], q["options"]), now),
+        )
+    return True
