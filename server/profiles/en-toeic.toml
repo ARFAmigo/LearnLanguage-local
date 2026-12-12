@@ -1,0 +1,34 @@
+id = "en-toeic"
+lang = "en"
+explain_lang = "zh-TW"
+model = "qwen2.5:7b"
+
+[passage]
+unit = "words"          # ja-jlpt will use "chars"
+min = 120
+max = 170
+genres = ["email", "notice", "chat"]
+
+[[scenes]]
+zh = "跨部門技術溝通"
+en = "internal communication between engineering, QA, product and operations teams about firmware, testing, releases and schedules"
+
+[[scenes]]
+zh = "外部廠商往來信件"
+en = "correspondence with an external vendor, supplier or service provider about orders, deliveries, invoices, contracts or quality issues"
+
+[[scenes]]
+zh = "日常旅遊攝影紀錄"
+en = "personal travel plans and photography trips: bookings, itineraries, weather, transport and camera gear"
+
+[qtypes.form_cloze]
+label = "Part 5"
+errors = ["form", "collocation"]
+
+[qtypes.context_cloze]
+label = "Part 6"
+errors = ["nuance", "contrast"]
+
+[qtypes.comprehension]
+label = "Part 7"
+errors = ["unsupported"]

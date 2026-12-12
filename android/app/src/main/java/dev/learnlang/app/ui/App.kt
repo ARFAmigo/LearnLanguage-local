@@ -1,0 +1,215 @@
+package dev.learnlang.app.ui
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import dev.learnlang.app.data.Levels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Today("今日", Icons.Filled.Home),
+    Read("閱讀", Icons.Filled.Email),
+    Words("詞卡", Icons.Filled.Star),
+    Stock("題庫", Icons.AutoMirrored.Filled.List),
+}
+
+@Composable
+private fun AppTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val scheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun App(vm: AppViewModel = viewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val sync by vm.sync.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    var openPackId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    val placement by vm.placement.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(notice) {
+        notice?.let { snackbar.showSnackbar(it); vm.clearNotice() }
+    }
+
+    AppTheme {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("LearnLanguage" + (state.level?.let { " · ${it.level}" } ?: ""))
+                            Text(syncLabel(sync, state.pendingAttempts.size + state.pendingLookups.size, state.lastSyncAt),
+                                 style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    actions = {
+                        if (sync == SyncStatus.Running) {
+                            CircularProgressIndicator(Modifier.padding(12.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = vm::sync) { Icon(Icons.Filled.Refresh, "同步") }
+                        }
+                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, "設定") }
+                    },
+                )
+            },
+            bottomBar = {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { tab = t; if (t != Tab.Read) openPackId = null },
+                            icon = { Icon(t.icon, t.label) },
+                            label = { Text(t.label) },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            val modifier = Modifier.padding(padding)
+            val p = placement
+            if (p != null) {
+                PlacementScreen(p, modifier, onRetry = vm::openPlacement, onClose = vm::closePlacement,
+                                onFinish = vm::finishPlacement)
+            } else when (tab) {
+                Tab.Today -> TodayScreen(state, modifier, onGrade = vm::grade,
+                                         onOpenReading = { tab = Tab.Read }, onRequestPacks = vm::requestPacks,
+                                         onOpenPlacement = vm::openPlacement)
+                Tab.Read -> {
+                    val pack = state.packs.firstOrNull { it.id == openPackId }
+                    if (pack == null) {
+                        PackListScreen(state, modifier, onOpen = { openPackId = it })
+                    } else {
+                        PackScreen(pack, state, modifier, onBack = { openPackId = null },
+                                   onAnswer = vm::answer, onLookup = vm::lookup)
+                    }
+                }
+                Tab.Words -> WordsScreen(state, modifier, WordActions(
+                    speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
+                    lookup = vm::lookupDict, suggest = vm::suggest,
+                ))
+                Tab.Stock -> StockScreen(state, modifier, onSetCap = vm::setStockCap)
+            }
+        }
+
+        if (showSettings) {
+            SettingsDialog(state.serverUrl, state.token, state.syncIntervalHours, state.level?.level,
+                           onDismiss = { showSettings = false },
+                           onSave = { url, token, hours -> vm.saveSettings(url, token, hours); showSettings = false },
+                           onLevel = vm::setLevelManually,
+                           onRetest = { showSettings = false; vm.openPlacement() })
+        }
+    }
+}
+
+private fun syncLabel(sync: SyncStatus, pending: Int, lastSyncAt: String?): String {
+    val queued = if (pending > 0) "・$pending 筆待上傳" else ""
+    val last = lastSyncAt?.let {
+        runCatching {
+            val t = java.time.OffsetDateTime.parse(it)
+            val day = if (t.toLocalDate() == java.time.LocalDate.now()) "" else "${t.monthValue}/${t.dayOfMonth} "
+            "上次同步 $day%02d:%02d".format(t.hour, t.minute)
+        }.getOrNull()
+    } ?: "尚未同步"
+    return when (sync) {
+        SyncStatus.Running -> "同步中…"
+        is SyncStatus.Failed -> sync.message + queued
+        else -> last + queued
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsDialog(url: String, token: String, syncHours: Int, level: String?, onDismiss: () -> Unit,
+                           onSave: (String, String, Int) -> Unit, onLevel: (String) -> Unit, onRetest: () -> Unit) {
+    var u by remember { mutableStateOf(url) }
+    var t by remember { mutableStateOf(token) }
+    var h by remember { mutableStateOf(syncHours) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("設定") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("英文級別（CEFR）", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Levels.all.forEach { lv ->
+                        FilterChip(selected = level == lv, onClick = { onLevel(lv) }, label = { Text(lv) })
+                    }
+                }
+                TextButton(onClick = onRetest) { Text(if (level == null) "做分級測驗" else "重新做分級測驗") }
+                Text("連線", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                OutlinedTextField(u, { u = it }, label = { Text("伺服器網址") }, singleLine = true)
+                Text("USB 開發：http://127.0.0.1:8000（需 adb reverse）\nTailscale：https://<Mac 名稱>.<tailnet>.ts.net",
+                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                OutlinedTextField(t, { t = it }, label = { Text("Token") }, singleLine = true,
+                                  visualTransformation = PasswordVisualTransformation())
+                Text("背景自動同步", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "關閉", 1 to "每 1 小時", 3 to "每 3 小時").forEach { (hours, label) ->
+                        FilterChip(selected = h == hours, onClick = { h = hours }, label = { Text(label) })
+                    }
+                }
+                Text("有網路、而且連得到 Mac 時才會成功；連不到就等下一輪。",
+                     style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(u, t, h) }) { Text("儲存並同步") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}

@@ -1,0 +1,147 @@
+package dev.learnlang.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.learnlang.app.LearnApp
+import dev.learnlang.app.SyncScheduler
+import dev.learnlang.app.data.ApiException
+import dev.learnlang.app.data.AppState
+import dev.learnlang.app.data.DictEntry
+import dev.learnlang.app.data.Suggestion
+import dev.learnlang.app.data.Word
+import dev.learnlang.app.data.PlacementTest
+import dev.learnlang.app.data.Question
+import dev.learnlang.app.data.Repository
+import dev.learnlang.app.data.ReviewItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.IOException
+
+sealed interface SyncStatus {
+    data object Idle : SyncStatus
+    data object Running : SyncStatus
+    data object Ok : SyncStatus
+    data class Failed(val message: String) : SyncStatus
+}
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val repo: Repository = (app as LearnApp).repository
+    val state: StateFlow<AppState> = repo.state
+
+    private val _sync = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+    val sync: StateFlow<SyncStatus> = _sync.asStateFlow()
+
+    init {
+        sync()
+    }
+
+    fun sync() {
+        if (_sync.value == SyncStatus.Running) return
+        _sync.value = SyncStatus.Running
+        viewModelScope.launch {
+            _sync.value = try {
+                repo.sync()
+                SyncStatus.Ok
+            } catch (e: ApiException) {
+                SyncStatus.Failed(if (e.code == 401) "Token 不正確" else "伺服器錯誤（${e.code}）")
+            } catch (e: IOException) {
+                SyncStatus.Failed("連不到 Mac（離線也能照常使用，資料會先存在手機）")
+            } catch (e: Exception) {
+                SyncStatus.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+    fun clearNotice() { _notice.value = null }
+
+    /** Placement test: null = closed, Loading, Ready(test), Failed. */
+    sealed interface Placement {
+        data object Loading : Placement
+        data class Ready(val test: PlacementTest) : Placement
+        data class Failed(val message: String) : Placement
+    }
+    private val _placement = MutableStateFlow<Placement?>(null)
+    val placement: StateFlow<Placement?> = _placement.asStateFlow()
+
+    fun openPlacement() = viewModelScope.launch {
+        _placement.value = Placement.Loading
+        _placement.value = try {
+            Placement.Ready(repo.fetchPlacement())
+        } catch (e: Exception) {
+            Placement.Failed("連不到 Mac，請確認 Tailscale 已連線後再試一次")
+        }
+    }
+
+    fun closePlacement() { _placement.value = null }
+
+    /** Saves the result locally right away; it is uploaded with the next sync (works offline too). */
+    fun finishPlacement(level: String) = viewModelScope.launch {
+        repo.setLevel(level, "placement")
+        _placement.value = null
+        sync()
+    }
+
+    fun setLevelManually(level: String) = viewModelScope.launch {
+        repo.setLevel(level, "manual")
+        sync()
+    }
+
+    private val speaker = getApplication<LearnApp>().speaker
+
+    fun speak(text: String) {
+        if (!speaker.speak(text)) {
+            _notice.value = "這支手機沒有英文語音：到「設定 → 系統 → 語言 → 文字轉語音」安裝英文語音"
+        }
+    }
+
+    fun setWordStatus(wordId: Int, status: String) = viewModelScope.launch {
+        repo.setWordStatus(wordId, status)
+        _notice.value = if (status == "known") "已標記為「我會了」，不會再出現在複習裡" else "已排進今天的複習"
+        runCatching { repo.sync() }
+    }
+
+    suspend fun lookupDict(q: String): DictEntry? = runCatching { repo.lookupDict(q) }.getOrNull()
+
+    suspend fun suggest(q: String): List<Suggestion> = runCatching { repo.suggest(q) }.getOrDefault(emptyList())
+
+    fun addWord(word: String, onAdded: (Word) -> Unit = {}) = viewModelScope.launch {
+        try {
+            val w = repo.addWord(word)
+            _notice.value = "已加入詞卡：${w.lemma}"
+            onAdded(w)
+        } catch (e: Exception) {
+            _notice.value = "加入失敗：連不到 Mac"
+        }
+    }
+
+    fun setStockCap(cap: Int) = viewModelScope.launch {
+        repo.setStockCap(cap)
+        runCatching { repo.sync() }
+    }
+
+    fun requestPacks() = viewModelScope.launch {
+        _notice.value = try {
+            repo.requestPacks()
+            sync()
+            "已排程：Mac 有空時就會開始出題（最晚凌晨 2 點）"
+        } catch (e: Exception) {
+            "連不到 Mac，請確認 Tailscale 已連線"
+        }
+    }
+
+    fun answer(q: Question, chosen: String) = viewModelScope.launch { repo.answerQuestion(q, chosen) }
+    fun grade(item: ReviewItem, recalled: Boolean) = viewModelScope.launch { repo.gradeReview(item, recalled) }
+    fun lookup(word: String, sentence: String?, packId: Int?) = viewModelScope.launch { repo.addLookup(word, sentence, packId) }
+    fun saveSettings(url: String, token: String, syncHours: Int) = viewModelScope.launch {
+        repo.setServer(url, token)
+        repo.setSyncInterval(syncHours)
+        SyncScheduler.apply(getApplication(), syncHours)
+        sync()
+    }
+}

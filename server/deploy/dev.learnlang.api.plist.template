@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- LearnLanguage API, always on. Installed by scripts/install_launchd.sh; __SERVER_DIR__ and __UV__ are filled in. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.learnlang.api</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__UV__</string>
+        <string>run</string>
+        <string>uvicorn</string>
+        <string>learnlang.api:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8000</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__SERVER_DIR__</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>__SERVER_DIR__/data/logs/api.log</string>
+    <key>StandardErrorPath</key>
+    <string>__SERVER_DIR__/data/logs/api.log</string>
+</dict>
+</plist>
