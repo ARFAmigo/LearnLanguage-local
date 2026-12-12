@@ -70,7 +70,7 @@ class Dictionary:
     def __init__(self, path: Path = DEFAULT_DICT):
         if not path.exists():
             raise FileNotFoundError(f"{path} 不存在，請先執行 scripts/import_ecdict.py")
-        self.conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        self.conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
 
     def _entry(self, word: str) -> Entry | None:
