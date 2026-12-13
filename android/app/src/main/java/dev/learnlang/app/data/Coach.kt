@@ -29,6 +29,9 @@ data class Coach(
     val drafts: Map<Int, String> = emptyMap(),
     val reports: Map<Int, String> = emptyMap(),
     val blocked: Set<Int> = emptySet(),
+    val target: Int = 650,                       // TOEIC goal, set by the user (10–990)
+    val scores: List<ScoreRecord> = emptyList(), // official or practice-book results typed in
+    val mocks: List<MockRecord> = emptyList(),   // in-app mock tests (raw counts)
 ) {
     fun activeLog() = log.filter { it.id !in blocked && it.id !in reports }
     fun calendar(): List<LocalDate> = generateSequence(LocalDate.parse(start)) { it.plusDays(1) }
@@ -53,12 +56,16 @@ data class Coach(
         if (lightDay) return 1 to 2
         val listeningDay = boost(day)
         val extra = if (listeningDay) 1 else 0
-        return when (minutes) {
+        val (listen, read) = when (minutes) {
             5 -> (1+extra) to (3-extra)
             15 -> (4+extra) to (8-extra)
             20 -> 5 to 10
             else -> (3+extra) to (5-extra)
         }
+        // the weaker section (from the entered score or a recent mock) gets more of the same total
+        val total = listen + read
+        val shifted = (listen + listeningShift()).coerceIn(1, total - 1)
+        return shifted to total - shifted
     }
 
     fun weak(): List<ResultLog> = activeLog().filter { it.id > 0 }.associateBy { it.id }.values

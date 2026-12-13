@@ -168,7 +168,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
          colors = CardDefaults.cardColors(containerColor = Color(0xFF152F50), contentColor = Color.White)) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TOEIC 650  ·  ${c.days} 天", color = mint, style = MaterialTheme.typography.labelLarge,
+                Text("TOEIC ${c.target}  ·  ${c.days} 天", color = mint, style = MaterialTheme.typography.labelLarge,
                      modifier = Modifier.weight(1f))
                 TextButton(onClick = openPlan) { Text("規劃與進度 ›", color = Color.White) }
             }
@@ -217,6 +217,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
         state.available5().isEmpty() -> "同步後取得題目"
         else -> "重練已完成的題目"
     }, if (session == null) "練習" else "繼續", state.available5().isNotEmpty(), openPart5)
+    StudyRow("考", Ink.Reading, "模擬考", "照考試規則計時 · 迷你約 20 分鐘", "開始") { vm.openMock() }
     StudyRow("↺", Ink.Mistake, "Part 5 錯題", "錯題與沒把握 ${weak.size} 題", "查看") { dialog = "weak" }
     if (dialog == "size") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("聽力應答") },
         text = { Text("聽完問題與三個回答後作答，交卷再看逐字稿。") },

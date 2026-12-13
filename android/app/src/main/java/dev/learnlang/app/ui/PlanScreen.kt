@@ -70,7 +70,7 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = close) { Text("‹ 今日") }
             Spacer(Modifier.weight(1f))
-            Text("TOEIC 650  ·  ${c.days} 天", style = MaterialTheme.typography.labelLarge)
+            Text("TOEIC ${c.target}  ·  ${c.days} 天", style = MaterialTheme.typography.labelLarge)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("週計畫","進度表","設定").forEachIndexed { n, text ->
@@ -84,6 +84,7 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                 if (c.paused != null) Text("計畫暫停中，以下是假設今天恢復的日期。可在設定恢復。")
                 when (page) {
                     0 -> {
+                        GoalPanel(c, today) { page = 2 }
                         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
                              colors = CardDefaults.cardColors(containerColor = Color(0xFF152F50), contentColor = Color.White)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,12 +208,12 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                                         if (group.isNotEmpty()) Meter(if (listening) "聽力" else "閱讀", group.count { it.correct }, group.size,
                                             if (listening) Ink.Audio.color else Ink.Grammar.color)
                                     }
-                                    Text("包含重練，排除已停用題目。650 分是目標，這裡不推算考試分數。", style = MaterialTheme.typography.bodySmall)
+                                    Text("包含重練，排除已停用題目。目標 ${c.target} 分，這裡不推算考試分數。", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                     }
-                    else -> Panel {
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { GoalSettings(c, vm, today); Panel {
                         var length by rememberSaveable(c.days) { mutableIntStateOf(c.days) }
                         var time by rememberSaveable(c.minutes) { mutableIntStateOf(c.minutes) }
                         Text("計畫長度", style = MaterialTheme.typography.titleMedium)
@@ -236,7 +237,7 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                                 else -> it.copy(paused=today.toString())
                             }
                         } }) { Text(if (c.paused != null) "恢復並順延" else if (ended) "今天重新開始" else "暫停計畫") }
-                    }
+                    } }
                 }
             }
         }
@@ -268,7 +269,7 @@ private fun StrengthPanel(c: Coach) {
         Text(when(page) {
             0 -> "短課自測答對率。從「今日 → 文法與搭配詞」可優先補弱。"
             1 -> "無提示答對／練習句數。排除待核對，使用提示表示仍需協助，不算答錯。"
-            else -> "每題取最後一次表現，排除已回報與停用題。"
+            else -> "每題取第一次作答（重做答對不會蓋掉），排除已回報與停用題。"
         }, style = MaterialTheme.typography.bodyMedium)
         Text("每項最多取最近 12 筆。未滿 3 筆先累積，低於 60% 加強，達 80% 列為擅長。",
             style = MaterialTheme.typography.bodySmall)
@@ -282,5 +283,75 @@ private fun StrengthPanel(c: Coach) {
             LinearProgressIndicator(progress = { rate.percent/100f }, color = tone,
                 trackColor = tone.copy(alpha = .12f), modifier = Modifier.fillMaxWidth().height(6.dp))
         }
+    }
+}
+
+@Composable
+private fun GoalPanel(c: Coach, today: LocalDate, edit: () -> Unit) {
+    val advice = remember(c, today) { c.goalAdvice(today) }
+    Panel {
+        Text(advice.headline, style = MaterialTheme.typography.titleMedium, color = Ink.Review.color)
+        Text(advice.detail, style = MaterialTheme.typography.bodyMedium)
+        Text("練習重點　" + advice.focus, style = MaterialTheme.typography.bodyMedium)
+        c.shiftReason(today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Ink.Audio.color) }
+        TextButton(onClick = edit) { Text(if (c.latestScore() == null) "填入成績或修改目標 ›" else "修改目標或更新成績 ›") }
+    }
+}
+
+@Composable
+private fun GoalSettings(c: Coach, vm: AppViewModel, today: LocalDate) {
+    var target by rememberSaveable(c.target) { mutableStateOf(c.target.toString()) }
+    val last = c.latestScore()
+    var listening by rememberSaveable { mutableStateOf("") }
+    var reading by rememberSaveable { mutableStateOf("") }
+    var total by rememberSaveable { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf("official") }
+    Panel {
+        Text("目標分數", style = MaterialTheme.typography.titleMedium)
+        val t = target.toIntOrNull()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(target, { target = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), singleLine = true,
+                label = { Text("10–990 分") }, isError = t == null || !validTotal(t),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+            Button(enabled = t != null && validTotal(t) && t != c.target,
+                   onClick = { vm.coach { it.withTarget(t!!, today) } }) { Text("儲存") }
+        }
+        Text("隨時可以改。改了以後，過去的達標紀錄維持原本的份量。", style = MaterialTheme.typography.bodySmall)
+    }
+    Panel {
+        Text("目前成績", style = MaterialTheme.typography.titleMedium)
+        Text(last?.let { "最近一次：${it.day}　總分 ${it.total}" +
+                (if (it.listening != null) "（聽力 ${it.listening}、閱讀 ${it.reading}）" else "") +
+                (if (it.source == "book") "・試題本模考" else "・官方成績") }
+             ?: "還沒有成績。填入後，計畫會依聽力和閱讀的差距調整每天的題數。",
+             style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(source == "official", { source = "official" }, { Text("官方成績") })
+            FilterChip(source == "book", { source = "book" }, { Text("試題本模考") })
+        }
+        val number = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(listening, { listening = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
+                singleLine = true, label = { Text("聽力") }, keyboardOptions = number)
+            OutlinedTextField(reading, { reading = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f),
+                singleLine = true, label = { Text("閱讀") }, keyboardOptions = number)
+        }
+        OutlinedTextField(total, { total = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("總分（只知道總分時填這裡）") }, keyboardOptions = number)
+        val l = listening.toIntOrNull()
+        val r = reading.toIntOrNull()
+        val sections = l != null && r != null && validSection(l) && validSection(r)
+        val sum = if (sections) l!! + r!! else total.toIntOrNull()
+        val ok = sum != null && validTotal(sum) && (listening.isBlank() && reading.isBlank() || sections)
+        Text(when {
+            listening.isNotBlank() || reading.isNotBlank() -> if (sections) "總分 $sum（聽力和閱讀各 5–495 分）" else "聽力和閱讀都要填，各 5–495 分"
+            else -> "建議填聽力和閱讀兩個分數，計畫才知道哪一科比較弱。"
+        }, style = MaterialTheme.typography.bodySmall)
+        Button(enabled = ok, onClick = {
+            vm.coach { it.withScore(ScoreRecord(today.toString(), sum!!, if (sections) l else null, if (sections) r else null, source), today) }
+            listening = ""; reading = ""; total = ""
+        }) { Text("記錄今天的成績") }
+        Text("App 裡的正確率不能換算成多益分數，所以這裡只用你輸入的成績。", style = MaterialTheme.typography.bodySmall)
     }
 }

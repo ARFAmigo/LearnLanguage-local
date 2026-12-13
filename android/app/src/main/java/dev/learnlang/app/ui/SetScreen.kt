@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import dev.learnlang.app.R
 import dev.learnlang.app.data.*
 
-private val recordings = listOf(R.raw.set_0, R.raw.set_1, R.raw.set_2, R.raw.set_3, R.raw.set_4, R.raw.set_5)
+internal val recordings = listOf(R.raw.set_0, R.raw.set_1, R.raw.set_2, R.raw.set_3, R.raw.set_4, R.raw.set_5)
 
 @Composable
 fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: String?, openWriting: () -> Unit, consumed: () -> Unit) {

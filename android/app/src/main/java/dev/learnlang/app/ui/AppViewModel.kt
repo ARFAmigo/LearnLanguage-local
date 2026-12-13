@@ -138,6 +138,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Part 5 ──────────────────────────────────────────────────────────────
 
+    // ── mock test (kept in memory while it runs; a finished one is saved to the coach) ──
+    private val _mock = MutableStateFlow<MockSession?>(null)
+    val mock: StateFlow<MockSession?> = _mock.asStateFlow()
+    private val _mockOpen = MutableStateFlow(false)
+    val mockOpen: StateFlow<Boolean> = _mockOpen.asStateFlow()
+
+    fun openMock() { _mockOpen.value = true }
+    fun closeMock() { _mock.value = null; _mockOpen.value = false }
+    fun startMock(exam: dev.learnlang.app.data.MockExam) { _mock.value = MockSession(exam) }
+    fun updateMock(change: (MockSession) -> MockSession) { _mock.value = _mock.value?.let(change) }
+
+    fun finishMock() {
+        val session = _mock.value ?: return
+        if (session.phase == MockPhase.Done) return
+        val used = session.readingUsed()
+        _mock.value = session.copy(phase = MockPhase.Done, readingUsedSec = used)
+        viewModelScope.launch {
+            repo.submitMock(session.exam, session.picks, used)
+            runCatching { repo.sync() }
+        }
+    }
+
     private val _part5Open = MutableStateFlow(false)
     val part5Open: StateFlow<Boolean> = _part5Open.asStateFlow()
 

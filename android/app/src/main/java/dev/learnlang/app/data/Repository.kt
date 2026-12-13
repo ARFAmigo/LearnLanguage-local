@@ -297,6 +297,24 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         )
     }
 
+    /** Records a finished mock: learning log, mock history (adjusts the plan) and Part 5 answers for the Mac. */
+    suspend fun submitMock(exam: MockExam, picks: Map<Int, Char>, readingUsed: Int) = update { s ->
+        val day = LocalDate.now().toString()
+        val questions = s.part5Items.flatMap { it.questions }.associateBy { it.id }
+        val now = OffsetDateTime.now().toString()
+        val chosen = exam.part5Answers(picks).filterKeys { it in questions && it !in s.answers }
+        s.copy(
+            coach = s.coach.copy(log = s.coach.log + exam.logs(picks, day))
+                .withMock(exam.record(picks, day, readingUsed), LocalDate.now()),
+            answers = s.answers + chosen,
+            pendingAttempts = s.pendingAttempts + chosen.map { (id, letter) ->
+                val q = questions.getValue(id)
+                AttemptIn(clientUuid = UUID.randomUUID().toString(), kind = "question", questionId = id,
+                          questionVersion = q.version, chosen = letter, answeredAt = now)
+            },
+        )
+    }
+
     /** Closes a handed-in set and drops old answered questions. */
     suspend fun closePart5() = update { s ->
         s.copy(part5Session = null, part5Items = prunePart5(s.part5Items, s.answers, null))

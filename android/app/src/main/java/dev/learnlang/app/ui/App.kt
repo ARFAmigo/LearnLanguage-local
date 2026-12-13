@@ -71,6 +71,7 @@ fun App(vm: AppViewModel = viewModel()) {
     val notice by vm.notice.collectAsStateWithLifecycle()
     val placement by vm.placement.collectAsStateWithLifecycle()
     val part5Open by vm.part5Open.collectAsStateWithLifecycle()
+    val mockOpen by vm.mockOpen.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
         notice?.let { snackbar.showSnackbar(it); vm.clearNotice() }
@@ -100,7 +101,7 @@ fun App(vm: AppViewModel = viewModel()) {
                 )
             },
             bottomBar = {
-                NavigationBar {
+                if (!mockOpen) NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t && !part5Open,
@@ -114,7 +115,9 @@ fun App(vm: AppViewModel = viewModel()) {
         ) { padding ->
             val modifier = Modifier.padding(padding)
             val p = placement
-            if (p != null) {
+            if (mockOpen) {
+                MockScreen(state, vm, modifier)
+            } else if (p != null) {
                 PlacementScreen(p, modifier, onRetry = vm::openPlacement, onClose = vm::closePlacement,
                                 onFinish = vm::finishPlacement)
             } else if (part5Open && state.part5Session != null) {
