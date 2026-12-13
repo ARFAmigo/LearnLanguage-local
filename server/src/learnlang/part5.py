@@ -21,8 +21,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from learnlang.enrich import _POS_GROUP, _pos_group, _zh_chars
-from learnlang.generator import (BLANK_STEM, PASSAGE_SYSTEM as SYSTEM_EN, SYSTEM, Generator, PackRejected, Plan,
-                                 _CJK_RE, _explanation_ok, _norm_blank, _shuffle, zh)
+from learnlang.generator import (BLANK_STEM, PASSAGE_SYSTEM as SYSTEM_EN, SYSTEM, FormQOut, Generator, PackRejected,
+                                 Plan, _CJK_RE, _explanation_ok, _norm_blank, _shuffle, _wrong as _form_wrong, zh)
+from learnlang.profiles import PROFILES_DIR
 from learnlang.levels import shift
 from learnlang.ollama import OllamaError
 
@@ -60,6 +61,89 @@ _SIMILAR = (
     {"although", "though", "even though"}, {"despite", "in spite of"},
     {"because of", "due to", "owing to"}, {"provided that", "as long as"},
 )
+
+
+# ── TOEIC word list ─────────────────────────────────────────────────────────
+
+def load_families(profile_id: str = "en-toeic") -> list[list[str]]:
+    """Word families from profiles/<id>-words.txt (one family per line, core first). Missing file → []."""
+    path = PROFILES_DIR / f"{profile_id}-words.txt"
+    if not path.exists():
+        return []
+    out: list[list[str]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        words = [w.lower() for w in line.split("#")[0].split()]
+        if words:
+            out.append(list(dict.fromkeys(words)))
+    return out
+
+
+def family_of(word: str, families: list[list[str]]) -> list[str]:
+    w = word.lower()
+    return next((f for f in families if w in f), [w])
+
+
+def pick_cores(families: list[list[str]], n: int, used: set[str], rng, prefer: list[str] = ()) -> list[str]:
+    """Core words for Part 5: list words the learner looked up first, then the rest of the list at random;
+    a family is skipped when any member has been a core already."""
+    listed = {w for f in families for w in f}
+    pool = [w for w in prefer if w.lower() in listed]
+    rest = [f[0] for f in families]
+    rng.shuffle(rest)
+    rest.sort(key=lambda w: len(family_of(w, families)) < 4)   # bigger families first: they can be word-form
+    picked: list[str] = []
+    taken = {u.lower() for u in used}
+    for w in pool + rest:
+        fam = family_of(w, families)
+        if taken & set(fam):
+            continue
+        picked.append(w)
+        taken |= set(fam)
+        if len(picked) == n:
+            return picked
+    if used and len(picked) < n:   # the whole list has been used: start again, still one family per batch
+        again = pick_cores(families, n - len(picked), set(), rng, prefer)
+        picked += [w for w in again if not set(family_of(w, families)) & {x for p in picked for x in family_of(p, families)}]
+    return picked[:n]
+
+
+def _common(a: str, b: str) -> int:
+    n = 0
+    while n < min(len(a), len(b)) and a[n] == b[n]:
+        n += 1
+    return n
+
+
+def leaks(stem: str, answer: str, family: list[str]) -> bool:
+    """The sentence (outside the blank) already contains the answer, a word of its family or a close relative
+    (authentic / authenticity, absent / absence) — but not just a similar start (approve / approximately)."""
+    words = set(re.findall(r"[a-z]+", stem.replace(BLANK_STEM, " ").lower()))
+    targets = set(family) | {answer.lower()}
+    return any(w in targets or _common(w, t) >= max(5, min(len(w), len(t)) - 1)
+               for w in words for t in targets)
+
+
+def echoes(stem: str, answer: str) -> bool:
+    """The answer repeats the word right before or after the blank ("use it ____" → it)."""
+    before, _, after = stem.partition(BLANK_STEM)
+    near = re.findall(r"[a-z']+", before.lower())[-1:] + re.findall(r"[a-z']+", after.lower())[:1]
+    return answer.lower() in near
+
+
+_VERB_SLOT = re.compile(r"\b(?:can|could|may|might|must|shall|should|will|would|do|does|did)(?: not)?$|"
+                        r"\b(?:needs?|needed|wants?|wanted|plans?|planned|asked|required|able|essential|important|"
+                        r"necessary|crucial|decided|agreed|helps?|try|tries|tried) to$")
+
+
+def slot_group(stem: str) -> str | None:
+    """The part of speech the blank clearly needs, from the words before it (only verbs are certain)."""
+    left = stem.partition(BLANK_STEM)[0].lower().rstrip()
+    return "v" if _VERB_SLOT.search(left) else None
+
+
+def _groups(d, word: str) -> set[str]:
+    e = d.lookup(word).lemma
+    return {_POS_GROUP[s.pos] for s in e.senses if s.pos in _POS_GROUP} if e else set()
 
 
 def _fits_slot(stem: str, group: str, correct: str, core: str) -> bool:
@@ -119,13 +203,17 @@ def _wrong(out: BaseModel, error_type: str) -> list[tuple[str, str, str]]:
 class Part5Generator(Generator):
     """Reuses the pack generator's model calls, retries and blind solving; adds no passage."""
 
+    def __init__(self, *args, families: list[list[str]] | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.families = load_families(self.profile.id) if families is None else families
+
     def generate_item(self, plan: Plan, kind: str, grammar_point: str = "preposition") -> dict:
         self._deadline = float("inf")
-        # Keep the reading generator's collocation fallback out of standalone form items.
-        if kind == "form" and len(self._forms(plan.core)) < 4:
+        options = self.family_options(plan.core) if kind == "form" else None
+        if kind == "form" and options is None:
             kind = "vocab"
         if kind == "form":
-            q = self._form_question(plan)
+            q = self._family_question(plan, options)
             core = plan.core
         elif kind == "vocab":
             q = self._vocab_question(plan)
@@ -133,6 +221,9 @@ class Part5Generator(Generator):
         else:
             q = self._grammar_question(plan, grammar_point)
             core = None
+        answer = q["options"]["ABCD".index(q["answer"])]["text"] if "options" in q else ""
+        if answer and echoes(q["stem"], answer):
+            raise PackRejected(f"answer {answer!r} repeats the word next to the blank")
         return {
             "slug": f"p5-{date.today():%Y%m%d}-{uuid.uuid4().hex[:8]}",
             "genre": GENRE, "scene": plan.scene.zh, "title": KIND_LABELS[kind], "passage": "",
@@ -169,6 +260,75 @@ class Part5Generator(Generator):
                             opt["reason_zh"] = f"{opt['text']} 並非原形，這裡需要 {correct}。"
         return super()._blind_ok(q, context)
 
+    # ── word form (word family) ─────────────────────────────────────────────
+
+    def assign(self, cores: list[str], start: int = 0) -> list[str]:
+        """Reorders cores so word-form slots (kind_for) get a family that can make a word-form question."""
+        cores = list(cores)
+        for i in range(len(cores)):
+            if kind_for(start + i) != "form" or self.family_options(cores[i]):
+                continue
+            j = next((j for j in range(i + 1, len(cores))
+                      if kind_for(start + j) != "form" and self.family_options(cores[j])), None)
+            if j is not None:
+                cores[i], cores[j] = cores[j], cores[i]
+        return cores
+
+    def family_options(self, core: str) -> list[str] | None:
+        """Four members of the core's family, at least three parts of speech (success / succeed / successful /
+        successfully); a verb inflection fills the fourth slot when the family is short. None if not possible."""
+        family = [w for w in family_of(core, self.families) if self.d.lookup(w).lemma is not None]
+        groups: dict[str, str] = {}
+        for w in family:
+            g = _pos_group(self.d, w)
+            if g and g not in groups.values():
+                groups[w] = g
+        if len(groups) < 3:
+            return None
+        options = list(groups)[:4]
+        if len(options) < 4:
+            verb = next((w for w, g in groups.items() if g == "v"), None)
+            extra = [f for f in (self._forms(verb) if verb else []) if f.lower() not in options and f.isalpha()]
+            extra = [f for f in extra if f.lower().endswith(("ed", "ing"))]
+            if not extra:
+                return None
+            options.append(extra[0].lower())
+        return options
+
+    def _family_question(self, plan: Plan, options: list[str]) -> dict:
+        listed = ", ".join(options)
+        prompt = (
+            f'Write one TOEIC Part 5 word-form question. The four options are exactly: {listed} '
+            "(the same word family, different parts of speech).\n"
+            "Write a new business sentence with one blank ____ where grammar allows exactly ONE of them: the words "
+            "around the blank decide the part of speech (an article or adjective before a noun, an adverb before a "
+            "verb or adjective, an adjective after be). Good: 'The new system has ____ reduced our costs.' "
+            "(adverb → significantly). Bad: 'We need ____ of the plan.' (two could fit).\n"
+            "Do not use any of the four words, or another word from their family, anywhere else in the sentence.\n"
+            'Put the right one in correct and the other three in d1_text, d2_text, d3_text, all with error_type '
+            '"form", each with a reason.\n'
+            f"Setting of the sentence: {plan.scene.en}."
+        )
+        family = family_of(plan.core, self.families)
+
+        def build(out: FormQOut) -> dict | None:
+            out.stem = _norm_blank(out.stem)
+            correct = out.correct.strip()
+            if out.stem.count(BLANK_STEM) != 1 or not _explanation_ok(out.explanation_zh):
+                return None
+            given = {correct.lower()} | {getattr(out, f"d{i}_text").strip().lower() for i in (1, 2, 3)}
+            if given != set(options) or any(getattr(out, f"d{i}_error_type") != "form" for i in (1, 2, 3)):
+                log.info("family options differ: %s", sorted(given))
+                return None
+            if leaks(out.stem, correct, family + options):
+                log.info("family stem leaks the answer: %s", out.stem)
+                return None
+            opts, answer = _shuffle(correct, _form_wrong(out, True), self.rng)
+            return {"qtype": "form_cloze", "stem": out.stem.strip(), "options": opts, "answer": answer,
+                    "explanation_zh": zh(out.explanation_zh), "target": self._form_target(plan.core, out)}
+
+        return self._with_retry(FormQOut, prompt, plan.seed + 7, build, context=None)
+
     # ── vocabulary ──────────────────────────────────────────────────────────
 
     def _vocab_question(self, plan: Plan) -> dict:
@@ -199,8 +359,14 @@ class Part5Generator(Generator):
                 continue
             if not _fits_slot(stem, group, correct, core):
                 continue
+            if leaks(stem, correct, family_of(core, self.families)):
+                log.info("vocab stem leaks the answer: %s", stem)
+                continue
             proposed = [getattr(out, f"alt_{i}").strip() for i in range(1, 6)]
-            wrong = self._vocab_distractors(core, correct, group, plan.level, proposed)
+            # the sense used here decides the distractors' part of speech (to ____ → a verb, even for coordinate)
+            used = slot_group(stem)
+            wrong = self._vocab_distractors(core, correct, used if used in _groups(self.d, core) else group,
+                                            plan.level, proposed)
             if len(wrong) < 3:
                 raise PackRejected(f"{core}: not enough distractors")
             listed = "\n".join(f"{n}. {w}" for n, w in enumerate(wrong, 1))
@@ -238,6 +404,11 @@ class Part5Generator(Generator):
                   AND length(word) >= 4 AND word NOT GLOB '*[^a-z]*' AND word_lc != ?
                 ORDER BY random() LIMIT 200""", (*levels, core.lower())).fetchall()
         core_zh = _zh_chars(self.d, core)
+        # other TOEIC list words (business vocabulary) before random dictionary words; never the core's family
+        family = set(family_of(core, self.families))
+        listed = [w for f in self.families if not family & set(f) for w in f]
+        self.rng.shuffle(listed)
+        rows = [(w,) for w in listed] + rows
         out: list[str] = []
         # at most one model-proposed look-alike (challenge) — more of them too often make a second right answer
         plausible = [w for w in (proposed or []) if re.fullmatch(r"[A-Za-z]+", w)]
@@ -253,7 +424,8 @@ class Part5Generator(Generator):
             if base.lower() == core.lower():
                 continue
             w = base
-            if _pos_group(self.d, w) != group or (_zh_chars(self.d, w) & core_zh):
+            if group not in _groups(self.d, w) or (_pos_group(self.d, w) != group and group != "v") \
+                    or (_zh_chars(self.d, w) & core_zh):
                 continue
             if label:  # same form as the answer (approved → rejected, not reject)
                 e = self.d.lookup(w).lemma
@@ -325,3 +497,21 @@ def kind_for(i: int) -> str:
 
 def grammar_point_for(i: int) -> str:
     return GRAMMAR_ORDER[i % len(GRAMMAR_ORDER)]
+
+
+def used_cores(conn) -> set[str]:
+    """Core words of published Part 5 items and of drafts still waiting for review."""
+    import json
+    used = {r[0].lower() for r in conn.execute(
+        "SELECT core_word FROM packs WHERE genre = ? AND core_word IS NOT NULL", (GENRE,))}
+    for (raw,) in conn.execute("SELECT value_json FROM settings WHERE key GLOB 'candidate:*:part5:*'"):
+        core = (json.loads(raw).get("pack") or {}).get("core_word")
+        if core:
+            used.add(core.lower())
+    return used
+
+
+def looked_up(conn) -> list[str]:
+    return [r[0] for r in conn.execute(
+        """SELECT DISTINCT w.lemma FROM lookups l JOIN words w ON w.id = l.word_id
+           WHERE l.status = 'done' AND w.status = 'learning' ORDER BY l.id DESC""")]

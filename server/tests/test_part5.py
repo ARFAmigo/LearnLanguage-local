@@ -170,3 +170,101 @@ def test_base_verb_explanation_cannot_teach_past_tense(d):
     q.update(stem="We decided to ____ the plan.", explanation_zh="implement 是正確的過去式。")
     q["options"][1]["text"] = "will implement"
     assert not g._blind_ok(q, None)
+
+
+# ── TOEIC word list, word families and leak checks (#3) ─────────────────────
+
+from learnlang.part5 import echoes, family_of, leaks, load_families, pick_cores  # noqa: E402
+
+
+def test_word_list_loads_families_without_duplicates():
+    fams = load_families("en-toeic")
+    assert len(fams) > 250
+    assert ["succeed", "success", "successful", "successfully"] in fams
+    assert all(len(f) == len(set(f)) for f in fams)
+    assert family_of("approval", fams)[0] == "approve" and family_of("zzz", fams) == ["zzz"]
+
+
+@pytest.mark.parametrize("stem,answer,family,expected", [
+    ("The meeting covers the new downtown plans and ____.", "downtown", ["downtown"], True),
+    ("The food must be ____ to protect the hotel's authenticity.", "authentic", ["authentic"], True),
+    ("Tell us if any guests will be absent, as their ____ changes the count.", "absence", ["absence"], True),
+    ("The ____ was proposed by the manager.", "proposal", ["propose", "proposal"], True),
+    ("We received approximately 40 forms before the ____.", "approval", ["approve", "approval"], False),
+    ("The new system has ____ reduced our costs.", "significantly", ["significant", "significance"], False),
+])
+def test_leaks(stem, answer, family, expected):
+    assert leaks(stem, answer, family) is expected
+
+
+def test_echoes():
+    assert echoes("Keep the product and use it ____.", "it")
+    assert echoes("Please send ____ the invoice by noon.", "send")
+    assert not echoes("Please submit the report ____ Friday.", "by")
+
+
+def test_pick_cores_prefers_lookups_and_skips_used_families():
+    fams = [["approve", "approval"], ["succeed", "success"], ["ship", "shipment"], ["invoice"]]
+    picked = pick_cores(fams, 3, {"approval"}, random.Random(1), prefer=["shipment", "sailor"])
+    assert picked[0] == "shipment" and "approve" not in picked and "sailor" not in picked
+    assert len({family_of(w, fams)[0] for w in picked}) == len(picked) == 3
+    # the whole list used: start again rather than stop
+    assert len(pick_cores(fams, 2, {"approve", "succeed", "ship", "invoice"}, random.Random(2))) == 2
+
+
+class FamilyLLM(FakeLLM):
+    def __init__(self, stem: str, options: list[str]):
+        super().__init__(options[0])
+        self.stem, self.options = stem, options
+
+    def ask(self, out, system, user, temperature, seed=None, retries=1):
+        if out is FormQOut:
+            c, *wrong = self.options
+            kw = {f"d{i}_{k}": v for i, w in enumerate(wrong, 1)
+                  for k, v in (("text", w), ("error_type", "form"), ("reason_zh", f"{w} 詞性不對"))}
+            return FormQOut(stem=self.stem, correct=c,
+                            explanation_zh="空格在 has 和過去分詞之間，要用副詞修飾動詞，所以選副詞。", **kw)
+        return super().ask(out, system, user, temperature, seed, retries)
+
+
+def test_form_question_uses_a_word_family_with_three_parts_of_speech(d):
+    g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(1))
+    options = g.family_options("succeed")
+    assert options is not None and len(options) == 4
+    from learnlang.enrich import _pos_group
+    assert len({_pos_group(d, w) for w in options}) >= 3
+    assert g.family_options("invoice") is None   # single word: no word-form question
+
+
+def test_family_question_rejects_a_leaking_stem(d):
+    profile = load_profile("en-toeic")
+    probe = Part5Generator(FakeLLM("x"), d, profile, random.Random(1))
+    options = probe.family_options("succeed")
+    adverb = next(w for w in options if w.endswith("ly"))
+    order = [adverb] + [w for w in options if w != adverb]
+    good = Part5Generator(FamilyLLM("The team has ____ completed the audit.", order), d, profile, random.Random(1))
+    item = good.generate_item(plan("succeed"), "form")
+    q = item["questions"][0]
+    assert item["title"] == "詞性" and {o["text"] for o in q["options"]} == set(options)
+    leaking = Part5Generator(FamilyLLM("Our success shows the team has ____ completed the audit.", order),
+                             d, profile, random.Random(1))
+    with pytest.raises(PackRejected):
+        leaking.generate_item(plan("succeed"), "form")
+
+
+def test_word_form_slots_get_families_that_can_make_one(d):
+    from learnlang.part5 import kind_for
+    g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(1))
+    cores = ["invoice", "agenda", "budget", "succeed", "accept"]   # kind_for: form, vocab, grammar, form, vocab
+    out = g.assign(cores)
+    assert sorted(out) == sorted(cores)
+    assert all(g.family_options(w) for i, w in enumerate(out) if kind_for(i) == "form")
+
+
+def test_verb_slot_needs_verb_distractors(d):
+    from learnlang.part5 import _groups, slot_group
+    assert slot_group("It is essential to ____ our schedules.") == "v"
+    assert slot_group("We discussed the ____ yesterday.") is None
+    g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(3))
+    wrong = g._vocab_distractors("coordinate", "coordinate", "v", "B1", [])
+    assert len(wrong) == 3 and all("v" in _groups(d, w) for w in wrong)

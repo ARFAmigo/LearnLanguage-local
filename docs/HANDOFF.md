@@ -117,7 +117,7 @@
 
 ## 5. 接手後第一件事（依序）
 
-1. **檢查 Part 5 題目品質**：
+1. **Part 5 出題品質**：#3 已改善（多益常用字清單 `server/profiles/en-toeic-words.txt`、字族詞性題、題幹洩漏與答案重複檢查）。下面是當初的問題紀錄。檢查草稿：
    ```bash
    sqlite3 server/data/app.sqlite "SELECT p.title, q.stem, q.options_json, q.answer FROM packs p JOIN questions q ON q.pack_id=p.id WHERE p.genre='part5' ORDER BY p.id DESC LIMIT 20"
    ```

@@ -1,0 +1,285 @@
+# Common TOEIC business words, one word family per line (written for this project, not copied from a book).
+# The first word is the core; the others are family members with a different part of speech.
+# Part 5 picks core words from here, builds word-form options from a family and vocabulary distractors from
+# other lines. Every word is checked against the dictionary at run time; unknown words are skipped.
+
+# offices, staff and meetings
+accept acceptance acceptable acceptably
+access accessible accessibility
+accommodate accommodation
+accomplish accomplishment
+accurate accuracy accurately
+achieve achievement
+acknowledge acknowledgment
+acquire acquisition
+adapt adaptation adaptable
+add addition additional additionally
+adjust adjustment adjustable
+administer administration administrative administrator
+advertise advertisement advertising
+advise advice advisor advisory
+affordable afford
+agree agreement agreeable
+allocate allocation
+analyze analysis analyst analytical
+announce announcement
+anticipate anticipation
+apologize apology apologetic
+appeal appealing
+apply application applicant applicable
+appoint appointment
+appreciate appreciation appreciative
+approve approval
+approximate approximately approximation
+arrange arrangement
+assemble assembly
+assess assessment
+assign assignment
+assist assistance assistant
+assume assumption
+attend attendance attendee attendant
+attract attraction attractive attractively
+authorize authorization authority
+available availability
+aware awareness
+budget budgetary
+calculate calculation
+cancel cancellation
+capable capability capably
+certify certificate certification certified
+collaborate collaboration collaborative
+commit commitment
+communicate communication communicative
+compare comparison comparable comparative
+compete competition competitive competitor competitively
+complain complaint
+complete completion completely
+comply compliance compliant
+comprehensive comprehensively
+concern concerned
+conclude conclusion conclusive
+conduct conductor
+confident confidence confidently
+confirm confirmation
+connect connection
+consider consideration considerable considerably
+consistent consistency consistently
+construct construction constructive
+consult consultation consultant
+contribute contribution contributor
+convenient convenience conveniently
+coordinate coordination coordinator
+correspond correspondence
+create creation creative creatively creativity
+decide decision decisive decisively
+decline
+dedicate dedication dedicated
+defect defective
+delay
+deliver delivery
+demonstrate demonstration
+depart departure
+depend dependence dependent dependable
+deposit
+describe description descriptive
+design designer
+determine determination
+develop development developer
+direct direction directly director
+distribute distribution distributor
+document documentation
+efficient efficiency efficiently
+eligible eligibility
+emphasize emphasis
+employ employment employer employee
+enclose enclosure
+encourage encouragement
+endorse endorsement
+enhance enhancement
+enroll enrollment
+ensure
+equip equipment
+establish establishment
+estimate estimation
+evaluate evaluation
+exceed excess excessive excessively
+exclude exclusion exclusive exclusively
+expand expansion expansive
+expect expectation
+expense expensive
+experience experienced
+expire expiration
+extend extension extensive extensively
+facilitate facility
+finance financial financially
+flexible flexibility
+forecast
+frequent frequency frequently
+generous generosity generously
+guarantee
+hesitate hesitation
+identify identification
+implement implementation
+improve improvement
+include inclusion inclusive
+increase increasingly
+indicate indication indicator
+inform information informative
+initial initially initiate initiative
+inquire inquiry
+inspect inspection inspector
+install installation
+instruct instruction instructor
+insure insurance
+intend intention intentional intentionally
+introduce introduction introductory
+invest investment investor
+invoice
+involve involvement
+issue
+launch
+lease
+maintain maintenance
+manage management manager managerial
+manufacture manufacturer
+merge merger
+modify modification
+monitor
+negotiate negotiation negotiator
+notify notification
+obtain
+occupy occupancy occupant
+operate operation operational operator
+organize organization organizer
+participate participation participant
+perform performance
+permit permission permissible
+persuade persuasion persuasive
+postpone postponement
+predict prediction predictable
+prefer preference preferable preferably
+prepare preparation
+present presentation
+preserve preservation
+prevent prevention preventive
+proceed procedure
+produce product production productive productivity
+profit profitable profitably
+promote promotion promotional
+propose proposal
+protect protection protective
+provide provider provision
+publish publication publisher
+purchase
+qualify qualification qualified
+quote quotation
+receive receipt reception recipient
+recommend recommendation
+recruit recruitment recruiter
+reduce reduction
+refer reference referral
+refund refundable
+register registration
+regular regularly regulate regulation
+reimburse reimbursement
+reject rejection
+reliable reliability reliably rely
+relocate relocation
+remind reminder
+renew renewal
+renovate renovation
+repair
+replace replacement
+represent representation representative
+require requirement
+reserve reservation
+resign resignation
+resolve resolution
+respond response responsive
+responsible responsibility responsibly
+retain retention
+retire retirement
+reveal revelation
+revise revision
+schedule
+select selection selective
+separate separation separately
+ship shipment
+signature sign
+significant significance significantly
+specific specify specifically specification
+submit submission
+subscribe subscription subscriber
+succeed success successful successfully
+suggest suggestion
+supervise supervision supervisor
+supply supplier
+support supportive
+survey
+temporary temporarily
+terminate termination
+train training trainee trainer
+transfer
+transport transportation
+update
+utilize utilization
+valid validity validate
+vary variety various variation
+verify verification
+
+# single words (core and distractor use)
+agenda
+attachment
+balance
+benefit
+brochure
+candidate
+capacity
+client
+colleague
+commission
+committee
+conference
+contract
+customer
+deadline
+department
+discount
+duration
+enterprise
+estimate
+executive
+feedback
+headquarters
+inventory
+itinerary
+logistics
+merchandise
+objective
+outcome
+overtime
+payment
+personnel
+policy
+portfolio
+premises
+priority
+procedure
+proposal
+quarter
+reception
+retail
+revenue
+salary
+shareholder
+shortage
+subsidiary
+supplement
+tenant
+transaction
+venue
+vendor
+warehouse
+warranty
+workforce
+workshop
