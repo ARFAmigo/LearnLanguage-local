@@ -158,9 +158,15 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 val guide = q.guide()
                 val change = if (draft.feedback == "error") q.correction(draft.submitted) else null
                 var expanded by rememberSaveable(draft.feedback, draft.submitted) { mutableStateOf(false) }
-                val model = orderHint?.model ?: q.answers.first()
+                val match = if (draft.feedback == "ok") q.orderMatch(draft) else null
+                val model = match?.sentence ?: orderHint?.model ?: q.answers.first()
+                val alternative = match?.let { current ->
+                    q.orderModels().firstOrNull { it.parts != current.parts }
+                }
                 val title = when {
-                    orderHint != null -> "試試另一種排法 · 不計錯"
+                    orderHint != null -> "順序不符 · 這次沒答對"
+                    draft.feedback == "ok" && draft.first != "ok" -> "已訂正 · 不算首次答對"
+                    match != null -> "排序正確"
                     draft.feedback == "ok" -> "答對了　·　"+outcomes[draft.outcome()]
                     draft.feedback == "error" -> "改一個地方就好"
                     draft.feedback == "show" -> "一起拆解這句話"
@@ -168,7 +174,11 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 }
                 val accent = if (orderHint != null || change != null) Ink.Reading.color else Ink.Review.color
                 Text(title, style = MaterialTheme.typography.titleMedium, color = accent)
-                if (draft.submitted.isNotEmpty()) Text(draft.submitted, style = MaterialTheme.typography.titleLarge)
+                if (draft.mode != 0 && draft.submitted.isNotEmpty()) {
+                    Text("你的順序　"+draft.order.joinToString(" → ") { (it+1).toString() },
+                        style = MaterialTheme.typography.labelLarge)
+                }
+                if (draft.submitted.isNotEmpty()) Text(match?.sentence ?: draft.submitted, style = MaterialTheme.typography.titleLarge)
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = accent.copy(alpha=.09f))) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when {
@@ -176,6 +186,12 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                                 Text("第 ${orderHint.keep+1} 格　${orderHint.selected} → ${orderHint.suggested}",
                                     color = accent, fontWeight = FontWeight.Bold)
                                 Text(orderHint.why)
+                            }
+                            match != null -> {
+                                Text("為什麼這樣排可以？", color = accent, fontWeight = FontWeight.Bold)
+                                Text(match.why)
+                                Text(match.parts.joinToString("  /  ") { q.chunks[it].text },
+                                    fontWeight = FontWeight.Bold)
                             }
                             change != null -> {
                                 Text("${change.first} → ${change.second}", color = accent,
@@ -197,10 +213,19 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                     }) { Text(if (orderHint == null) "再寫一次" else "從第 ${orderHint.keep+1} 格重排") }
                 }
                 if (saved || draft.feedback == "show" || (draft.feedback == "check" && orderHint == null) || expanded) {
-                    Text("參考句", style = MaterialTheme.typography.labelLarge)
-                    Text(model, style = MaterialTheme.typography.titleLarge)
+                    if (match == null) {
+                        Text("參考句", style = MaterialTheme.typography.labelLarge)
+                        Text(model, style = MaterialTheme.typography.titleLarge)
+                    }
                     if (draft.feedback == "check") Text("這是其中一種說法。請比對意思和語序，其他寫法也可能成立。")
-                    OutlinedButton(onClick = { vm.speak(model) }) { Text("聽參考句") }
+                    OutlinedButton(onClick = { vm.speak(model) }) {
+                        Text(if (match == null) "聽參考句" else "聽我的排法")
+                    }
+                    if (alternative != null) {
+                        Text("另一種正確排法", color = Ink.Grammar.color, fontWeight = FontWeight.Bold)
+                        Text(alternative.sentence, style = MaterialTheme.typography.titleMedium)
+                        Text(alternative.why, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 TextButton(onClick = { expanded = !expanded }) {
                     Text(if (expanded) "收起詳解" else "看句型拆解與另一個例子")
@@ -208,8 +233,8 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 if (expanded) {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (change != null || orderHint != null) Text(guide.pattern, color = Ink.Grammar.color)
-                            Text(q.chunks.joinToString("  /  ") { it.text }, fontWeight = FontWeight.Bold)
+                            if (change != null || orderHint != null) Text("基本句型　"+guide.pattern, color = Ink.Grammar.color)
+                            if (match == null) Text(q.chunks.joinToString("  /  ") { it.text }, fontWeight = FontWeight.Bold)
                             if (orderHint != null || draft.feedback == "ok") Text(guide.why)
                             Text("換個例子", color = Ink.Review.color, fontWeight = FontWeight.Bold)
                             Text(guide.example)
@@ -269,7 +294,9 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                         }
                     }
                 } else {
-                    Text(sorted.ifEmpty { "依序點選下方編號" }, style = MaterialTheme.typography.titleLarge)
+                    Text(sorted.ifEmpty { "依序點選下方編號" }, minLines = 2, style = MaterialTheme.typography.titleLarge)
+                    Text("你的順序　"+draft.order.joinToString(" → ") { (it+1).toString() }.ifEmpty { "尚未選擇" },
+                        style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         tiles.forEachIndexed { i, tile ->
                             OutlinedButton(enabled = i !in draft.order, onClick = { draft = draft.copy(order = draft.order+i) },
@@ -284,9 +311,9 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 Button(modifier = Modifier.fillMaxWidth(), enabled = input.isNotBlank() &&
                     (draft.mode == 0 || draft.order.size == tiles.size), onClick = {
                     focus.clearFocus()
-                    val grade = q.grade(input)
-                    draft = draft.copy(first = draft.first.ifEmpty { grade }, feedback = grade, submitted = input)
-                    if (grade == "ok") finish()
+                    val result = q.evaluate(draft) ?: return@Button
+                    draft = result
+                    if (result.feedback == "ok") finish()
                 }) { Text("確認答案") }
                 TextButton(onClick = {
                     focus.clearFocus()

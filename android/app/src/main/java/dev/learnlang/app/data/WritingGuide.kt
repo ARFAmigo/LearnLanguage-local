@@ -41,15 +41,13 @@ data class OrderHint(val keep: Int, val selected: String, val suggested: String,
 /** Follow the longest matching start of an approved order, including a fronted time phrase.
  *  Only compare models that can be assembled using exactly the supplied tiles. */
 fun WritingTask.orderHint(draft: WritingDraft): OrderHint? {
-    if (draft.mode == 0 || draft.feedback != "check") return null
+    if (draft.mode == 0 || draft.feedback !in listOf("check","error")) return null
     val tiles = tiles(draft.mode == 2)
     if (draft.order.sorted() != tiles.indices.toList()) return null
     val typed = draft.order.map { tiles[it].text }
     val kind = id.substringBefore('-')
-    val normal = chunks.indices.toList()
-    val moved = if (kind == "request") listOf(0, chunks.lastIndex, 1, 2)
-                else listOf(chunks.lastIndex) + normal.dropLast(1)
-    val choices = listOf(normal, moved).map { indices ->
+    val models = orderModels()
+    val choices = models.map { (indices) ->
         indices.flatMap { i ->
             val text = chunks[i].text
             (if (draft.mode == 2) text.split(" ") else listOf(text)).mapIndexed { n, token -> Triple(i,n,token) }
@@ -74,5 +72,5 @@ fun WritingTask.orderHint(draft: WritingDraft): OrderHint? {
         i == verb -> "先說做了什麼，把動詞 $chunk 放在 ${chunks.first().text} 後面，再說動作的對象。"
         else -> "「${chunks[verb].text}」是動作，後面接「$chunk」。先把動作和對象放在一起。"
     }
-    return OrderHint(keep, typed[keep], word, why, answers[choices.indexOf(best)])
+    return OrderHint(keep, typed[keep], word, why, models[choices.indexOf(best)].sentence)
 }
