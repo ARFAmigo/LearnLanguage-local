@@ -15,12 +15,23 @@ fun Coach.audioOrder(pool: List<Int>, today: LocalDate = LocalDate.now()): List<
     return (listOfNotNull(missed) + order).distinct()
 }
 
+const val WEEKLY_RATE_MIN = 20
+
 data class Weekly(val fresh: List<ResultLog>, val repeats: List<ResultLog>) {
     fun score(list: List<ResultLog>): String = if (list.isEmpty()) "尚無資料"
         else "${list.count { it.correct }}/${list.size} 題答對（${list.count { it.correct } * 100 / list.size}%）"
 
     fun change(previous: Weekly): String {
-        if (fresh.size < 5 || previous.fresh.size < 5) return "兩週各累積 5 道新題後顯示變化。"
+        if (fresh.isEmpty() || previous.fresh.isEmpty()) return "兩週都有新題後顯示比較。"
+        // with few questions one answer moves the rate by 5-20 points: show counts, not percentage points
+        if (fresh.size < WEEKLY_RATE_MIN || previous.fresh.size < WEEKLY_RATE_MIN) {
+            val now = fresh.count { it.correct }
+            val before = previous.fresh.count { it.correct }
+            val diff = now - before
+            return "上週 $before/${previous.fresh.size}、本週 $now/${fresh.size}" + when {
+                diff > 0 -> "，多答對 $diff 題。"; diff < 0 -> "，少答對 ${-diff} 題。"; else -> "，答對題數一樣。"
+            } + "題數少，先看題數就好。"
+        }
         val delta = (fresh.count { it.correct } * 100.0 / fresh.size -
             previous.fresh.count { it.correct } * 100.0 / previous.fresh.size).toInt()
         return when {

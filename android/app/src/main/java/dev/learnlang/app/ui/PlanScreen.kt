@@ -46,8 +46,8 @@ private fun Meter(label: String, value: Int, target: Int, tone: Color) {
 }
 
 @Composable
-fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit, sets: () -> Unit) {
-    BackHandler { close() }
+fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit, sets: () -> Unit, embedded: Boolean = false) {
+    BackHandler(enabled = !embedded) { close() }
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -67,8 +67,8 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
     val weekDays = plan.drop(week*7).take(7)
     val mint = Color(0xFF80E8CE)
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = close) { Text("‹ 今日") }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+            if (!embedded) TextButton(onClick = close) { Text("‹ 今日") }
             Spacer(Modifier.weight(1f))
             Text("TOEIC ${c.target}  ·  ${c.days} 天", style = MaterialTheme.typography.labelLarge)
         }
@@ -267,7 +267,7 @@ private fun StrengthPanel(c: Coach) {
             }
         }
         Text(when(page) {
-            0 -> "短課自測答對率。從「今日 → 文法與搭配詞」可優先補弱。"
+            0 -> "短課自測答對率。從「練習 → 造句與文法」可優先補弱。"
             1 -> "無提示答對／練習句數。排除待核對，使用提示表示仍需協助，不算答錯。"
             else -> "每題取第一次作答（重做答對不會蓋掉），排除已回報與停用題。"
         }, style = MaterialTheme.typography.bodyMedium)

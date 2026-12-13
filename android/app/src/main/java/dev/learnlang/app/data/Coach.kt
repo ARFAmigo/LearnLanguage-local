@@ -32,6 +32,7 @@ data class Coach(
     val target: Int = 650,                       // TOEIC goal, set by the user (10–990)
     val scores: List<ScoreRecord> = emptyList(), // official or practice-book results typed in
     val mocks: List<MockRecord> = emptyList(),   // in-app mock tests (raw counts)
+    val reviewedDays: Set<String> = emptySet(),  // days the 回顧 step of today's tasks was done (#4)
 ) {
     fun activeLog() = log.filter { it.id !in blocked && it.id !in reports }
     fun calendar(): List<LocalDate> = generateSequence(LocalDate.parse(start)) { it.plusDays(1) }

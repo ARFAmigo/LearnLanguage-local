@@ -12,7 +12,6 @@ import dev.learnlang.app.data.audioOrder
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -50,10 +49,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Today("今日", Icons.Filled.Home),
-    Sets("題組", Icons.Filled.PlayArrow),
-    Read("閱讀", Icons.Filled.Email),
+    Practice("練習", Icons.Filled.PlayArrow),
     Words("詞卡", Icons.Filled.Star),
-    Stock("題庫", Icons.AutoMirrored.Filled.List),
+    Progress("進度", Icons.AutoMirrored.Filled.List),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +63,8 @@ fun App(vm: AppViewModel = viewModel()) {
     var stockAudio by rememberSaveable { mutableStateOf(intArrayOf()) }
     var recommended by rememberSaveable { mutableStateOf<String?>(null) }
     var writing by rememberSaveable { mutableStateOf(false) }
-    var planning by rememberSaveable { mutableStateOf(false) }
+    var practicePage by rememberSaveable { mutableStateOf(PracticePage.Home) }
+    var stockOpen by rememberSaveable { mutableStateOf(false) }
     var openPackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     val notice by vm.notice.collectAsStateWithLifecycle()
@@ -84,7 +83,7 @@ fun App(vm: AppViewModel = viewModel()) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text(if (writing) "中翻英" else if (part5Open) "單句填空" else if (planning) "學習規劃" else if (tab == Tab.Today) "今日學習" else if (tab == Tab.Stock) "題庫" else "LearnLanguage",
+                            Text(if (writing) "中翻英" else if (part5Open) "單句填空" else if (stockOpen) "題庫與出題" else tab.label,
                                  style = MaterialTheme.typography.titleLarge)
                             Text(syncLabel(sync, state.pendingAttempts.size + state.pendingLookups.size + state.coach.writing.count { !it.synced }, state.lastSyncAt),
                                  style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -105,7 +104,8 @@ fun App(vm: AppViewModel = viewModel()) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t && !part5Open,
-                            onClick = { writing = false; recommended = null; planning = false; tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
+                            onClick = { writing = false; recommended = null; stockOpen = false; if (t == tab) practicePage = PracticePage.Home
+                                        tab = t; openPackId = null; if (part5Open) vm.leavePart5(-1) },
                             icon = { Icon(t.icon, t.label) },
                             label = { Text(t.label) },
                         )
@@ -129,38 +129,35 @@ fun App(vm: AppViewModel = viewModel()) {
                 ))
             } else if (writing) {
                 WritingScreen(state, vm, modifier) { writing = false }
-            } else if (planning) {
-                PlanScreen(state.coach, vm, modifier, close = { planning = false },
-                    sets = { planning = false; tab = Tab.Sets })
-            } else when (tab) {
-                Tab.Today -> TodayScreen(state, modifier, vm, openWriting = { writing = true }, openSkill = { recommended = it; tab = Tab.Sets }, openPlan = { planning = true }, onGrade = vm::grade,
-                                         onOpenReading = { tab = Tab.Read },
-                                         onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
-                Tab.Sets -> SetScreen(state.coach, vm, modifier, recommended, { writing = true }) { recommended = null }
-                Tab.Read -> {
-                    val pack = state.packs.firstOrNull { it.id == openPackId }
-                    if (pack == null) {
-                        PackListScreen(state, modifier, onOpen = { openPackId = it })
-                    } else {
-                        PackScreen(pack, state, modifier, onBack = { openPackId = null },
-                                   onAnswer = vm::answer, onLookup = vm::lookup)
-                    }
-                }
-                Tab.Words -> WordsScreen(state, modifier, WordActions(
-                    speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
-                    lookup = vm::lookupDict, suggest = vm::suggest,
-                ))
-                Tab.Stock -> StockScreen(state, modifier, vm::requestPacks, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
+            } else if (stockOpen) {
+                androidx.activity.compose.BackHandler { stockOpen = false }
+                StockScreen(state, modifier, vm::requestPacks, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
+                    stockOpen = false
                     when (shelf.part) {
                         2 -> {
                             val pool = state.coach.exercises.filter { it.part == 2 }.map { it.id } + tracks.indices
                             stockAudio = state.coach.audioOrder(pool).take(3).toIntArray()
                         }
                         5 -> vm.openPart5()
-                        8 -> tab = Tab.Read
-                        else -> { recommended = shelf.title; tab = Tab.Sets }
+                        8 -> { tab = Tab.Practice; practicePage = PracticePage.Reading }
+                        else -> { recommended = shelf.title; tab = Tab.Practice; practicePage = PracticePage.Sets }
                     }
                 }
+            } else when (tab) {
+                Tab.Today -> TodayScreen(state, modifier, vm, openWriting = { writing = true },
+                    openSkill = { recommended = it; tab = Tab.Practice; practicePage = PracticePage.Sets },
+                    openPractice = { tab = Tab.Practice; practicePage = PracticePage.Home },
+                    openProgress = { tab = Tab.Progress }, onGrade = vm::grade,
+                    onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
+                Tab.Practice -> PracticeScreen(state, vm, modifier, practicePage, { practicePage = it }, recommended,
+                    consumed = { recommended = null }, openWriting = { writing = true }, openPart5 = vm::openPart5,
+                    openPackId = openPackId, openPack = { openPackId = it })
+                Tab.Words -> WordsScreen(state, modifier, WordActions(
+                    speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
+                    lookup = vm::lookupDict, suggest = vm::suggest,
+                ))
+                Tab.Progress -> PlanScreen(state.coach, vm, modifier, close = { tab = Tab.Today },
+                    sets = { tab = Tab.Practice; practicePage = PracticePage.Sets }, embedded = true)
             }
         }
 
@@ -173,7 +170,8 @@ fun App(vm: AppViewModel = viewModel()) {
                            onDismiss = { showSettings = false },
                            onSave = { url, token, hours -> vm.saveSettings(url, token, hours); showSettings = false },
                            onLevel = vm::setLevelManually,
-                           onRetest = { showSettings = false; vm.openPlacement() })
+                           onRetest = { showSettings = false; vm.openPlacement() },
+                           onStock = { showSettings = false; stockOpen = true })
         }
     }
 }
@@ -198,7 +196,8 @@ private fun syncLabel(sync: SyncStatus, pending: Int, lastSyncAt: String?): Stri
 @Composable
 private fun SettingsDialog(url: String, token: String, syncHours: Int, level: String?, part5Size: Int,
                            onPart5Size: (Int) -> Unit, onDismiss: () -> Unit,
-                           onSave: (String, String, Int) -> Unit, onLevel: (String) -> Unit, onRetest: () -> Unit) {
+                           onSave: (String, String, Int) -> Unit, onLevel: (String) -> Unit, onRetest: () -> Unit,
+                           onStock: () -> Unit) {
     var u by remember { mutableStateOf(url) }
     var t by remember { mutableStateOf(token) }
     var h by remember { mutableStateOf(syncHours) }
@@ -222,6 +221,9 @@ private fun SettingsDialog(url: String, token: String, syncHours: Int, level: St
                     }
                 }
                 Text("做完這幾題就交卷看詳解。正式考試 Part 5 是 30 題。", style = MaterialTheme.typography.bodySmall)
+                Text("題庫", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                TextButton(onClick = onStock) { Text("題庫、出題上限與夜間批次 ›") }
+                Text("目標分數、每天時間和計畫長度在「進度 → 設定」。", style = MaterialTheme.typography.bodySmall)
                 Text("連線", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 OutlinedTextField(u, { u = it }, label = { Text("伺服器網址") }, singleLine = true)
                 Text("USB 開發：http://127.0.0.1:8000（需 adb reverse）\nTailscale：https://<Mac 名稱>.<tailnet>.ts.net",
