@@ -17,8 +17,8 @@ class SkillProfileTest {
         assertEquals("加強",c.grammarRate("B").label)
         assertEquals("C",c.suggestLesson(names,listOf("B","A")))
         repeat(12) { c=c.answerLesson("B",3+it,true) }
-        assertEquals(12,c.grammarRate("B").n)
-        assertEquals("擅長",c.grammarRate("B").label)
+        assertEquals(4,c.grammarRate("B").n)               // one result per lesson question
+        assertEquals("已熟練本課題目",c.grammarRate("B").label) // repeated rounds are not "擅長"
         assertNotEquals("B",c.suggestLesson(names,emptyList()))
     }
 
@@ -28,6 +28,6 @@ class SkillProfileTest {
         },log=listOf(ResultLog("2026-12-10",1,"文法",false),ResultLog("2026-12-11",1,"文法",true),
             ResultLog("2026-12-11",2,"文法",false)),blocked=setOf(2))
         assertEquals(SkillRate("過去式",1,2),c.writingRates().single())
-        assertEquals(SkillRate("文法",1,1),c.testRates().single())
+        assertEquals(SkillRate("文法",0,1),c.testRates().single())  // first attempt counts, the redo does not
     }
 }

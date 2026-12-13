@@ -27,7 +27,7 @@ internal fun Lesson.practice(): List<QuickQuestion> {
             quiz("You should ____ a copy.", "keep", "kept", "should 表示建議，後面用 keep。kept 是過去式或過去分詞。"),
             quiz("Each visitor must ____ in.", "sign", "signs", "sign in 是簽到。must 後面接原形，主詞是單數也一樣。"))
         "副詞" -> listOf(
-            first("slowness", "要說明怎麼說話，用副詞 slowly。slowness 是名詞，意思是緩慢。"),
+            quiz("Please answer the email ____.", "promptly", "prompt", "這裡說明怎麼回覆，修飾動詞 answer 要用副詞 promptly。prompt 是形容詞，可說 a prompt reply。"),
             quiz("Please read the contract ____.", "carefully", "careful", "這裡說明如何閱讀，用副詞 carefully。careful 可以形容讀者。"),
             quiz("The system works ____.", "reliably", "reliable", "修飾 works 用 reliably。若改成 The system is reliable，才用形容詞。"),
             quiz("She answered the question ____.", "correctly", "correct", "這裡修飾 answered。形容詞 correct 則可用在 the correct answer。"))
@@ -53,9 +53,9 @@ internal fun Lesson.practice(): List<QuickQuestion> {
             quiz("They have never ____ this film.", "seen", "saw", "have never 表示至今從未做過。see 的過去分詞是 seen。"))
         "截止與持續" -> listOf(
             first("by", "stays open 是持續營業的狀態，用 until 指出結束時間。"),
-            quiz("Please submit the form ____ noon at the latest.", "by", "until", "at the latest 表示最晚。交表是一次完成的動作，用 by 指出期限。"),
+            quiz("Please submit the form ____ noon.", "by", "until", "交表是一次完成的動作，用 by 指出最晚的期限。until 用在一直持續的狀態，例如 wait until noon。"),
             quiz("We kept working ____ midnight.", "until", "by", "kept working 描述一直工作，until 表示持續到午夜。"),
-            quiz("The fee must be paid ____ Friday at the latest.", "by", "until", "付款要在期限內完成，by Friday 包含星期五當天。"))
+            quiz("The fee must be paid ____ Friday.", "by", "until", "付款是一次完成的動作，要在期限前做完，用 by。by Friday 包含星期五當天。"))
         "主詞與動詞" -> listOf(
             first("are", "先遮住 of these tickets，剩下 The price is high。動詞要配合單數 price。"),
             quiz("The names on the list ____ correct.", "are", "is", "主詞是複數 names。on the list 只是補充這些名字在哪裡。"),
@@ -73,9 +73,9 @@ internal fun Lesson.practice(): List<QuickQuestion> {
             quiz("She is interested in ____ Japanese.", "learning", "learn", "interested in 後面可以接名詞或動名詞，所以用 learning。"))
         "關係代名詞" -> listOf(
             first("which", "打電話的是人，who 代替 the woman，在後面的子句裡當主詞。"),
-            quiz("The printer ____ broke down is new.", "which", "who", "故障的是印表機，指物用 which。"),
+            quiz("The printer ____ broke down is new.", "which", "who", "故障的是印表機，指物用 which。這種限定是哪一台的子句，也常用 that。"),
             quiz("The nurse ____ helped me was kind.", "who", "which", "提供協助的是護理師，指人用 who。"),
-            quiz("The file ____ contains the data is missing.", "which", "who", "contains 的主詞是檔案，指物用 which。"))
+            quiz("The file ____ contains the data is missing.", "which", "who", "contains 的主詞是檔案，指物用 which，也可以用 that。"))
         else -> error("Missing practice for $title")
     }
 }

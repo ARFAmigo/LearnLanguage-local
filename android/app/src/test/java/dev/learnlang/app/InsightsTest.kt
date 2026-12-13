@@ -15,9 +15,11 @@ class InsightsTest {
         assertEquals(listOf(recent), c.week(today).fresh)
         assertTrue(c.week(today).repeats.single().correct)
         assertEquals(listOf(old), c.week(today.minusDays(7)).fresh)
-        assertEquals("簡短對話", c.focus(today,true)?.skill)
-        assertNull(c.focus(today,false))
-        assertNull(c.copy(log=c.log+recent.copy(correct=true)).focus(today,true))
+        assertNull(c.focus(today,true))  // one question is not enough evidence to recommend a whole set
+        val three = c.copy(log = c.log + recent.copy(id = -1010, correct = true) + recent.copy(id = -1020, correct = true))
+        assertEquals("簡短對話", three.focus(today,true)?.skill)
+        assertNull(three.focus(today,false))
+        assertNull(three.copy(log=three.log+recent.copy(correct=true)).focus(today,true))
     }
 
     @Test fun supplementCompatibility() {

@@ -146,7 +146,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
     val light = date in c.light
     val mins = if (light) 3 else c.minutes
     val (listen, grammar) = c.targets(day, light)
-    val sentences = c.writing.count { it.lang == "en" && it.day == date }
+    val sentences = c.creditedSentences()[date] ?: 0
     val left = (grammar - sentences - done.count { !it.listening }).coerceAtLeast(0)
     val ears = (listen - done.count { it.listening }).coerceAtLeast(0)
     var dialog by rememberSaveable { mutableStateOf("") }
@@ -154,7 +154,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
     var selectedIds by rememberSaveable { mutableStateOf(intArrayOf()) }
     val openAudio = { n: Int ->
         val pool = extras.map { it.id } + tracks.indices
-        selectedIds = c.audioOrder(pool).take(n).toIntArray()
+        selectedIds = c.audioOrder(pool, today).take(n).toIntArray()
         dialog = "audio"
     }
     val focus = c.focus(today, ears > 0)
@@ -217,7 +217,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
         state.available5().isEmpty() -> "同步後取得題目"
         else -> "重練已完成的題目"
     }, if (session == null) "練習" else "繼續", state.available5().isNotEmpty(), openPart5)
-    StudyRow("↺", Ink.Mistake, "錯題與弱點", "待加強 ${weak.size} 題", "查看") { dialog = "weak" }
+    StudyRow("↺", Ink.Mistake, "Part 5 錯題", "錯題與沒把握 ${weak.size} 題", "查看") { dialog = "weak" }
     if (dialog == "size") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("聽力應答") },
         text = { Text("聽完問題與三個回答後作答，交卷再看逐字稿。") },
         confirmButton = { Button(onClick = { openAudio(3) }) { Text("練 3 題") } },
@@ -227,7 +227,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
         title = { Text("錯題與沒把握") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Part 5 各考點 · 最近 12 題，每題取最後一次")
+                    Text("Part 5 各考點 · 最近 12 題，每題算第一次作答（重做答對不會蓋掉）")
                     c.part5Evidence().forEach { (skill, rows) ->
                         val rate = rows.map { it.correct }.rate(skill)
                         Text("$skill　${rate.summary}",color = rate.tone())

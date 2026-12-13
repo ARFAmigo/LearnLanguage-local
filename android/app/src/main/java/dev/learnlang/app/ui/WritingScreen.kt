@@ -23,7 +23,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.coroutines.delay
 
 private val outcomes = mapOf("solo" to "無提示答對", "hint" to "提示完成", "sort" to "排序輔助",
-    "fixed" to "訂正完成", "review" to "看解答複習", "check" to "待核對")
+    "fixed" to "訂正完成", "alt" to "改用參考寫法", "review" to "看解答複習", "check" to "待核對")
 
 @Composable
 fun WritingEntry(c: Coach, open: () -> Unit) {
@@ -118,10 +118,10 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
         fun finish() {
             val log = WritingLog(q.id, LocalDate.now().toString(), draft.first, draft.outcome(),
                 draft.help, seconds(), uid = draft.uid, usedTips = draft.hints)
-            val local = draft.submitted
+            val local = if (draft.first == "check") draft.firstText.ifEmpty { draft.submitted } else draft.submitted
             vm.coach { c ->
                 if (c.writing.any { it.uid == log.uid }) c else c.copy(writing = c.writing + log,
-                    writingChecks = if (log.result == "check") c.writingChecks + (log.uid to local) else c.writingChecks)
+                    writingChecks = if (log.first == "check") c.writingChecks + (log.uid to local) else c.writingChecks)
             }
         }
         fun insert(value: String) {
@@ -208,7 +208,8 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 }
                 if (!saved && draft.feedback in listOf("error", "check")) {
                     Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                        draft = draft.copy(feedback = "", help = maxOf(1,draft.help),
+                        // after an unlisted ("check") answer the retry is a choice, not a hint
+                        draft = draft.copy(feedback = "", help = if (draft.feedback == "check") draft.help else maxOf(1,draft.help),
                             order = orderHint?.let { draft.order.take(it.keep) } ?: draft.order)
                     }) { Text(if (orderHint == null) "再寫一次" else "從第 ${orderHint.keep+1} 格重排") }
                 }

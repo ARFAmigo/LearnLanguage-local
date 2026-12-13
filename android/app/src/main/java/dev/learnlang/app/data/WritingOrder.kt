@@ -54,5 +54,6 @@ internal fun WritingTask.evaluate(draft: WritingDraft): WritingDraft? {
         text = draft.order.joinToString(" ") { tiles[it].text }
         verdict = if (orderMatch(draft) != null) "ok" else "error"
     }
-    return draft.copy(first = draft.first.ifEmpty { verdict }, submitted = text, feedback = verdict)
+    return draft.copy(first = draft.first.ifEmpty { verdict }, firstText = draft.firstText.ifEmpty { text },
+                      submitted = text, feedback = verdict)
 }

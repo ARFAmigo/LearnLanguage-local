@@ -75,7 +75,7 @@ fun AppState.practiceIds(review: Boolean, count: Int): List<Int> {
     if (!review) {
         if (fresh.isNotEmpty()) {
             val weights = coach.testRates().associate { it.name to it.priority }
-            val priority = fresh.sortedByDescending { weights[all[it]] ?: 1.0/3 }
+            val priority = fresh.sortedByDescending { weights[all[it]] ?: UNKNOWN_PRIORITY }
             // Prefer weaker skills but retain at least one other topic when available.
             val main = all[priority.first()]
             val mix = priority.firstOrNull { all[it] != main }

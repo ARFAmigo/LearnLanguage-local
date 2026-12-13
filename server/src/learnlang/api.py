@@ -165,7 +165,7 @@ class WritingIn(BaseModel):
     day: date
     task: str = Field(pattern=r"^[a-z0-9-]{1,48}$")
     first: Literal["ok", "check", "show", "error"]
-    result: Literal["solo", "hint", "sort", "check", "fixed", "review"]
+    result: Literal["solo", "hint", "sort", "check", "fixed", "alt", "review"]
     hint: int = Field(ge=0, le=5)
     seconds: int = Field(ge=0)
 

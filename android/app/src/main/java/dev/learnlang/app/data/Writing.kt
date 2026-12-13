@@ -17,6 +17,7 @@ data class WritingDraft(
     val task: String, val uid: String = UUID.randomUUID().toString(), val text: String = "", val mode: Int = 0, val order: List<Int> = emptyList(),
     val hints: Map<String,Int> = emptyMap(), val help: Int = 0, val first: String = "",
     val feedback: String = "", val submitted: String = "", val seconds: Int = 0,
+    val firstText: String = "", // first submitted wording, kept for local comparison when it was unlisted
     val lang: String = "en"
 ) {
     fun switch(to: Int) = copy(mode = to, order = if (to == mode) order else emptyList(),
@@ -25,6 +26,7 @@ data class WritingDraft(
     fun outcome() = when {
         feedback == "check" -> "check"
         feedback != "ok" -> "review"
+        first == "check" -> "alt"    // first wording was unlisted (maybe right), then switched to a listed one
         first != "ok" -> "fixed"
         help >= 4 -> "sort"
         help > 0 -> "hint"
@@ -35,10 +37,18 @@ data class WritingDraft(
 data class Piece(val text: String, val reading: String? = null, val optional: Boolean = false)
 data class WordHelp(val zh: String, val lemma: String, val phrase: String)
 
+private val CONTRACTIONS = listOf(
+    " won't " to " will not ", " can't " to " can not ", " cannot " to " can not ", " shan't " to " shall not ",
+    "n't " to " not ", "'ll " to " will ", "'re " to " are ", "'ve " to " have ", " i'm " to " i am ", "'d " to " would ",
+)
+
 fun normalizeWriting(text: String, lang: String = "en"): String {
     if (lang != "en") return text.trim()
-    return text.trim().lowercase().replace('’','\'').replace(Regex("[.!?]+$"), "")
-        .replace(",", " ").replace(Regex("\\s+"), " ").trim()
+    var t = " " + text.trim().lowercase().replace('’','\'').replace(Regex("[.!?]+$"), "")
+        .replace(",", " ").replace(Regex("\\s+"), " ").trim() + " "
+    // Expand unambiguous contractions so "didn't received" is compared like "did not received".
+    for ((short, long) in CONTRACTIONS) t = t.replace(short, long)
+    return t.replace(Regex("\\s+"), " ").trim()
 }
 
 data class WritingTask(
@@ -52,8 +62,10 @@ data class WritingTask(
         val from = normalizeWriting(wrongPart,lang)
         val replacement = normalizeWriting(rightPart,lang)
         if (from.isEmpty() || replacement.isEmpty()) return null
-        return if (answers.take(2).any { model ->
-            " ${normalizeWriting(model,lang)} ".replace(" $replacement ", " $from ").trim() == source
+        return if (answers.any { model ->
+            val padded = " ${normalizeWriting(model,lang)} "
+            // only models that contain the right form can show where the mistake is
+            " $replacement " in padded && padded.replace(" $replacement ", " $from ").trim() == source
         }) from to replacement else null
     }
 
@@ -129,7 +141,7 @@ must|他今天必須簽署合約。|he/must/sign/the contract/today|簽署/sign/
         val wrong = if (type == "reason") words.lastIndex else verb
         val fixed = words[wrong]
         val note = when (type) {
-            "reason" -> "because of 後面可接名詞片語，because 後面通常接完整子句。"
+            "reason" -> "because of 後面接名詞片語；because 後面要接有主詞和動詞的完整子句，例如 because it rained。"
             "habit" -> "描述習慣用現在簡單式。主詞是第三人稱單數，這裡用 $fixed。"
             "past" -> "這件事已經發生，這裡用過去式 $fixed。"
             else -> "這裡 ${words[verb-1]} 後接原形動詞 $fixed。"
@@ -143,6 +155,10 @@ must|他今天必須簽署合約。|he/must/sign/the contract/today|簽署/sign/
         if (type == "request") {
             accepted += words.dropLast(1).sentence()
             accepted += (listOf("please") + words.dropLast(1)).sentence()
+            // the paraphrase with please before the verb: "Could you please send the receipt to me?"
+            Regex("^(\\w+ you) (.+) please$", RegexOption.IGNORE_CASE).find(p[5])?.let { m ->
+                accepted += "${m.groupValues[1]} please ${m.groupValues[2]}?"
+            }
         }
         if (type == "negative") accepted += accepted.take(2).map { it.replace("did not","didn't") }
         if (type == "reason" && help[1]=="postpone") accepted += accepted.take(2).map { it.replace("postpone","put off") }

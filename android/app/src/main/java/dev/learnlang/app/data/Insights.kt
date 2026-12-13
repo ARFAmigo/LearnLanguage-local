@@ -4,11 +4,11 @@ import java.time.LocalDate
 
 fun audioLogId(track: Int) = if (track < 100) -1-track else -1000-track*10
 
-fun Coach.audioOrder(pool: List<Int>): List<Int> {
+fun Coach.audioOrder(pool: List<Int>, today: LocalDate = LocalDate.now()): List<Int> {
     val history = activeLog().filter { it.skill == "聽力應答" }
     val last = history.withIndex().associateBy { it.value.id }
     val missed = pool.filter {
-        last[audioLogId(it)]?.value?.let { row -> !row.correct && row.day < LocalDate.now().toString() } == true
+        last[audioLogId(it)]?.value?.let { row -> !row.correct && row.day < today.toString() } == true
     }
         .minByOrNull { last.getValue(audioLogId(it)).index }
     val order = pool.sortedBy { last[audioLogId(it)]?.index ?: -1 }
@@ -55,7 +55,7 @@ fun Coach.focus(today: LocalDate, listening: Boolean): Focus? {
     return activeLog().filter { it.listening == listening && it.day in since..today.toString() }
         .associateBy { it.id }.values.groupBy { it.skill }.map { (name, rows) ->
             Focus(name, rows.size, rows.count { !it.correct || it.unsure })
-        }.filter { it.trouble > 0 }.maxByOrNull { it.trouble.toDouble() / (it.count+3) }
+        }.filter { it.trouble > 0 && it.count >= MIN_EVIDENCE }.maxByOrNull { (it.trouble + 1.0) / (it.count + 6) }
 }
 
 fun Coach.suggestSet(bank: List<PracticeSet>, skill: String): PracticeSet? {

@@ -17,7 +17,7 @@ fun Coach.plan(today: LocalDate): List<PlanDay> {
     // While paused show the dates that would apply if resumed today.
     val dates = resume(today).calendar()
     val byDay = activeLog().groupBy { it.day }
-    val sentences = writing.filter { it.lang == "en" }.groupingBy { it.day }.eachCount()
+    val sentences = creditedSentences()
     return dates.mapIndexed { i, date ->
         val key = date.toString()
         val small = key in light
@@ -36,3 +36,9 @@ fun Coach.plan(today: LocalDate): List<PlanDay> {
         PlanDay(date, i, phase, a, b, byDay[key].orEmpty(), reason, sentences[key] ?: 0)
     }
 }
+
+/** Sentences that count toward the day's reading target: looking at the answer only ("review") does not,
+ *  and rewriting the same sentence on the same day counts once. */
+fun Coach.creditedSentences(): Map<String, Int> =
+    writing.filter { it.lang == "en" && it.result != "review" }.distinctBy { it.day to it.task }
+        .groupingBy { it.day }.eachCount()
