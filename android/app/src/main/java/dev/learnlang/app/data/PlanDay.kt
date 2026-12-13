@@ -4,10 +4,10 @@ import java.time.LocalDate
 
 data class PlanDay(
     val date: LocalDate, val index: Int, val phase: Int, val listen: Int, val read: Int,
-    val rows: List<ResultLog>, val reason: String
+    val rows: List<ResultLog>, val reason: String, val sentences: Int = 0
 ) {
     val heard = rows.count { it.listening }
-    val written = rows.size - heard
+    val written = rows.size - heard + sentences
     val credited = minOf(heard, listen) + minOf(written, read)
     val total = listen + read
     val met = credited == total
@@ -17,6 +17,7 @@ fun Coach.plan(today: LocalDate): List<PlanDay> {
     // While paused show the dates that would apply if resumed today.
     val dates = resume(today).calendar()
     val byDay = activeLog().groupBy { it.day }
+    val sentences = writing.filter { it.lang == "en" }.groupingBy { it.day }.eachCount()
     return dates.mapIndexed { i, date ->
         val key = date.toString()
         val small = key in light
@@ -32,6 +33,6 @@ fun Coach.plan(today: LocalDate): List<PlanDay> {
             minutes == 10 -> "約 10 分鐘分兩小組。3 題聽力剛好能練一段對話，5 題閱讀可做一組短填空。閱讀多兩題，方便反覆對照句子與解析。"
             else -> "先用短問答練聽懂關鍵字，再做閱讀，留時間辨認句型和看解析。每週穿插聽力加強日，避免每天只練同一種題型。"
         }
-        PlanDay(date, i, phase, a, b, byDay[key].orEmpty(), reason)
+        PlanDay(date, i, phase, a, b, byDay[key].orEmpty(), reason, sentences[key] ?: 0)
     }
 }

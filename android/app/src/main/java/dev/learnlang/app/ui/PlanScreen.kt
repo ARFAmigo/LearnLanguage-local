@@ -120,9 +120,9 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                         Panel {
                             Text("${day.date.short()} ${day.date.weekday()}　·　第 ${day.index+1} 天", style = MaterialTheme.typography.titleMedium)
                             Meter("聽力  Part 2–4", day.heard, day.listen, Ink.Audio.color)
-                            Meter("閱讀  Part 5–7", day.written, day.read, Ink.Grammar.color)
+                            Meter("閱讀與造句  ·  含中翻英 ${day.sentences} 句", day.written, day.read, Ink.Grammar.color)
                             Text("為什麼這樣排？", fontWeight = FontWeight.Bold)
-                            Text(day.reason, style = MaterialTheme.typography.bodyMedium)
+                            Text(day.reason + " 每完成一句中翻英可抵當天一題閱讀。", style = MaterialTheme.typography.bodyMedium)
                             if (day.date == today && c.paused == null && !day.met && day.date.toString() !in c.light) {
                                 c.focus(today, day.heard < day.listen)?.let {
                                     Text(it.explanation + " 今天優先複習這個考點。", color = Ink.Reading.color,
@@ -144,12 +144,13 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                     1 -> {
                         val done = elapsed.count { it.met }
                         val rows = elapsed.flatMap { it.rows }
+                        WritingProgress(c, today, vm)
                         Panel {
                             Text("整期進度", style = MaterialTheme.typography.titleMedium)
                             Text("${plan.first().date} 至 ${plan.last().date}", style = MaterialTheme.typography.bodySmall)
                             Meter("達標天數", done, c.days, Ink.Review.color)
                             Text("日程第 ${elapsed.size} 天　·　尚餘 ${c.days-elapsed.size} 天", style = MaterialTheme.typography.bodyMedium)
-                            Text("已練 ${elapsed.count { it.rows.isNotEmpty() }} 天　共作答 ${rows.size} 題", style = MaterialTheme.typography.bodyMedium)
+                            Text("已練 ${elapsed.count { it.rows.isNotEmpty() || it.sentences > 0 }} 天　共作答 ${rows.size} 題、造句 ${elapsed.sumOf { it.sentences }} 句", style = MaterialTheme.typography.bodyMedium)
                             Text("當天聽力與閱讀都達到題數才算達標。多做的題目會計入作答總數，不抵扣其他天。", style = MaterialTheme.typography.bodySmall)
                         }
                         Panel {

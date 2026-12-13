@@ -11,6 +11,9 @@ data class ResultLog(val day: String, val id: Int, val skill: String, val correc
 
 @Serializable
 data class Coach(
+    val writing: List<WritingLog> = emptyList(),
+    // Local-only text for optional comparison. Never included in SyncRequest.
+    val writingChecks: Map<String,String> = emptyMap(),
     val listenLater: Set<String> = emptySet(),
     val exercises: List<PracticeSet> = emptyList(),
     val quality: Map<String, Int> = emptyMap(),

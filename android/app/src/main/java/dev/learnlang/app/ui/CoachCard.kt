@@ -128,7 +128,7 @@ internal fun StudyRow(mark: String, ink: Ink, title: String, hint: String, actio
 }
 
 @Composable
-fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan: () -> Unit, openSkill: (String) -> Unit) {
+fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan: () -> Unit, openSkill: (String) -> Unit, openWriting: () -> Unit) {
     val c = state.coach
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(Unit) {
@@ -146,7 +146,8 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
     val light = date in c.light
     val mins = if (light) 3 else c.minutes
     val (listen, grammar) = c.targets(day, light)
-    val left = (grammar - done.count { !it.listening }).coerceAtLeast(0)
+    val sentences = c.writing.count { it.lang == "en" && it.day == date }
+    val left = (grammar - sentences - done.count { !it.listening }).coerceAtLeast(0)
     val ears = (listen - done.count { it.listening }).coerceAtLeast(0)
     var dialog by rememberSaveable { mutableStateOf("") }
     val extras = c.exercises.filter { it.part == 2 }
@@ -158,6 +159,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
     }
     val focus = c.focus(today, ears > 0)
     val recommended = focus?.takeIf { it.setBased && !light && (ears > 0 || state.part5Session?.submittedAt != null || state.part5Session == null) }
+    val suggestWriting = day >= 0 && day % 2 == 0 && left > 0 && sentences == 0 && state.part5Session == null
     val total = grammar + listen
     val finished = total - ears - left
     val running = day >= 0 && c.paused == null
@@ -181,14 +183,16 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
                 LinearProgressIndicator(progress = { finished.toFloat()/total }, modifier = Modifier.fillMaxWidth().height(7.dp),
                     color = mint, trackColor = Color(0xFF425D79))
                 if (finished < total) {
-                    if (focus != null && !light) Text(focus.explanation, color = mint, style = MaterialTheme.typography.bodySmall)
+                    if (suggestWriting) Text("用 1 句中翻英替代 1 題閱讀，練習自己組句。", color = mint)
+                    else if (focus != null && !light) Text(focus.explanation, color = mint, style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
-                        if (recommended != null) openSkill(recommended.skill)
+                        if (suggestWriting) openWriting()
+                        else if (recommended != null) openSkill(recommended.skill)
                         else if (ears > 0) openAudio(ears)
                         else vm.practice(weak.isNotEmpty(), minOf(left, if (weak.isEmpty()) 10 else 3))
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                        colors = ButtonDefaults.buttonColors(containerColor = mint, contentColor = Color(0xFF102C42))) {
-                        Text(if (recommended != null) "加強${recommended.skill} · 1 組" else if (ears > 0) "開始聽力 · $ears 題" else if (weak.isNotEmpty()) "加強弱點" else "繼續 Part 5",
+                        Text(if (suggestWriting) "中翻英 · 1 句" else if (recommended != null) "加強${recommended.skill} · 1 組" else if (ears > 0) "開始聽力 · $ears 題" else if (weak.isNotEmpty()) "加強弱點" else "繼續 Part 5",
                              fontWeight = FontWeight.Bold)
                     }
                 }
@@ -202,6 +206,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
             Text(if (light) "恢復一般份量" else "改成 3 分鐘")
         }
     }
+    if (!suggestWriting || !running) WritingEntry(c, openWriting)
     StudyRow("P2", Ink.Audio, "聽力應答", "${tracks.size+extras.size} 題 · 可慢速重聽", "選題數") { dialog = "size" }
     val session = state.part5Session?.takeIf { it.submittedAt == null }
     val fresh = Repository.unansweredPart5(state)

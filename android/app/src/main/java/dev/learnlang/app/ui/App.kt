@@ -64,6 +64,7 @@ fun App(vm: AppViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var stockAudio by rememberSaveable { mutableStateOf(intArrayOf()) }
     var recommended by rememberSaveable { mutableStateOf<String?>(null) }
+    var writing by rememberSaveable { mutableStateOf(false) }
     var planning by rememberSaveable { mutableStateOf(false) }
     var openPackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -82,9 +83,9 @@ fun App(vm: AppViewModel = viewModel()) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text(if (part5Open) "單句填空" else if (planning) "學習規劃" else if (tab == Tab.Today) "今日學習" else if (tab == Tab.Stock) "題庫" else "LearnLanguage",
+                            Text(if (writing) "中翻英" else if (part5Open) "單句填空" else if (planning) "學習規劃" else if (tab == Tab.Today) "今日學習" else if (tab == Tab.Stock) "題庫" else "LearnLanguage",
                                  style = MaterialTheme.typography.titleLarge)
-                            Text(syncLabel(sync, state.pendingAttempts.size + state.pendingLookups.size, state.lastSyncAt),
+                            Text(syncLabel(sync, state.pendingAttempts.size + state.pendingLookups.size + state.coach.writing.count { !it.synced }, state.lastSyncAt),
                                  style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     },
@@ -103,7 +104,7 @@ fun App(vm: AppViewModel = viewModel()) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t && !part5Open,
-                            onClick = { recommended = null; planning = false; tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
+                            onClick = { writing = false; recommended = null; planning = false; tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
                             icon = { Icon(t.icon, t.label) },
                             label = { Text(t.label) },
                         )
@@ -122,14 +123,16 @@ fun App(vm: AppViewModel = viewModel()) {
                     choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
                     save = vm::savePart5Time, leave = vm::leavePart5, close = vm::closePart5,
                 ))
+            } else if (writing) {
+                WritingScreen(state, vm, modifier) { writing = false }
             } else if (planning) {
                 PlanScreen(state.coach, vm, modifier, close = { planning = false },
                     sets = { planning = false; tab = Tab.Sets })
             } else when (tab) {
-                Tab.Today -> TodayScreen(state, modifier, vm, openSkill = { recommended = it; tab = Tab.Sets }, openPlan = { planning = true }, onGrade = vm::grade,
+                Tab.Today -> TodayScreen(state, modifier, vm, openWriting = { writing = true }, openSkill = { recommended = it; tab = Tab.Sets }, openPlan = { planning = true }, onGrade = vm::grade,
                                          onOpenReading = { tab = Tab.Read },
                                          onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
-                Tab.Sets -> SetScreen(state.coach, vm, modifier, recommended) { recommended = null }
+                Tab.Sets -> SetScreen(state.coach, vm, modifier, recommended, { writing = true }) { recommended = null }
                 Tab.Read -> {
                     val pack = state.packs.firstOrNull { it.id == openPackId }
                     if (pack == null) {

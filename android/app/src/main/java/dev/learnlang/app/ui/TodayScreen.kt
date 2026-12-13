@@ -31,7 +31,7 @@ import java.time.LocalDate
 
 @Composable
 fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
-                openSkill: (String) -> Unit, openPlan: () -> Unit, onGrade: (ReviewItem, Boolean) -> Unit,
+                openWriting: () -> Unit, openSkill: (String) -> Unit, openPlan: () -> Unit, onGrade: (ReviewItem, Boolean) -> Unit,
                 onOpenReading: () -> Unit, onOpenPlacement: () -> Unit, onOpenPart5: () -> Unit) {
     val today = LocalDate.now().toString()
     val known = state.words.filter { it.status == "known" }.map { it.id }.toSet()
@@ -40,7 +40,7 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
     val unread = Repository.unfinishedPacks(state)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CoachCard(state, vm, onOpenPart5, openPlan, openSkill)
+        CoachCard(state, vm, onOpenPart5, openPlan, openSkill, openWriting)
         Text("複習與閱讀", style = MaterialTheme.typography.titleMedium)
         var expanded by rememberSaveable { mutableStateOf(false) }
         StudyRow("字", Ink.Review, "單字複習", if (due.isEmpty()) "今天已完成 $doneToday 題" else "待複習 ${due.size} 題",

@@ -255,3 +255,17 @@ def test_part5_packs_are_fetched_separately(client):
         assert qid in resp["blocked"]
         assert resp["stock"]["part5"]["unanswered"] == 0
     assert not client.get("/packs", params={"kind":"part5", "restore": True}).json()
+
+
+def test_writing_retry_keeps_srs_and_stores_only_evidence(client, tmp_path):
+    import sqlite3
+    row = dict(uid=str(uuid.uuid4()), lang="en", day=str(TODAY), task="past-0", first="ok",
+               result="sort", hint=4, seconds=20, text="private answer")
+    before = client.post("/sync", json={}).json()["review_items"]
+    for _ in range(2):
+        out = client.post("/sync", json={"writing":[row]}).json()
+        assert out["writingAck"] == [row["uid"]]
+        assert out["review_items"] == before
+    with sqlite3.connect(tmp_path/"app.sqlite") as con:
+        saved = con.execute("select value_json from settings where key like 'writing:%'").fetchall()
+        assert len(saved) == 1 and "private" not in saved[0][0]

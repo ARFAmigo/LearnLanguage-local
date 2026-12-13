@@ -214,6 +214,7 @@ data class StockCapIn(val cap: Int, @SerialName("set_at") val setAt: String)
 
 @Serializable
 data class SyncRequest(
+    val writing: List<WritingLog> = emptyList(),
     val reports: Map<Int, String> = emptyMap(),
     @SerialName("stock_cap") val stockCap: StockCapIn? = null,
     @SerialName("part5_cap") val part5Cap: StockCapIn? = null,
@@ -252,6 +253,7 @@ data class BatchStatus(
 
 @Serializable
 data class SyncResponse(
+    val writingAck: List<String> = emptyList(),
     val exercises: List<PracticeSet> = emptyList(),
     val quality: Map<String, Int> = emptyMap(),
     @SerialName("blocked_reviews") val blockedReviews: Set<Int> = emptySet(),

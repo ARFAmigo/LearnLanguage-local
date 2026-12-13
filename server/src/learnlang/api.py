@@ -159,7 +159,19 @@ class StockCapIn(BaseModel):
     set_at: str
 
 
+class WritingIn(BaseModel):
+    uid: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    lang: Literal["en"]
+    day: date
+    task: str = Field(pattern=r"^[a-z0-9-]{1,48}$")
+    first: Literal["ok", "check", "show", "error"]
+    result: Literal["solo", "hint", "sort", "check", "fixed", "review"]
+    hint: int = Field(ge=0, le=5)
+    seconds: int = Field(ge=0)
+
+
 class SyncIn(BaseModel):
+    writing: list[WritingIn] = Field(default_factory=list, max_length=100)
     reports: dict[int, str] = {}
     level: LevelIO | None = None
     stock_cap: StockCapIn | None = None
@@ -196,6 +208,7 @@ class BatchStatus(BaseModel):
 
 
 class SyncOut(BaseModel):
+    writingAck: list[str] = []
     exercises: list[dict] = []
     quality: dict[str, int] = {}
     blocked: list[int] = []
@@ -335,6 +348,10 @@ def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depend
     acked = []
 
     with conn:  # one transaction: an attempt and its schedule update land together or not at all
+        # Evidence only. Do not change TOEIC scores or advance a word's SRS.
+        for row in body.writing:
+            conn.execute("INSERT OR IGNORE INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
+                         (f"writing:{row.lang}:{row.uid}", row.model_dump_json(), server_time))
         for qid, reason in body.reports.items():
             row = conn.execute("""SELECT p.id FROM packs p JOIN questions q ON q.pack_id=p.id
                                   WHERE q.id=? AND p.genre='part5'""", (qid,)).fetchone()
@@ -389,6 +406,7 @@ def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depend
                 acked.append(pack_id)
 
     return SyncOut(
+        writingAck=[row.uid for row in body.writing],
         exercises=refill.releases(conn, settings.default_profile),
         quality=refill.quality(conn, settings.default_profile),
         blocked_reviews=[r[0] for r in conn.execute("""SELECT DISTINCT r.id FROM review_items r

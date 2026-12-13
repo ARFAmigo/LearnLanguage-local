@@ -18,7 +18,7 @@ import dev.learnlang.app.data.*
 private val recordings = listOf(R.raw.set_0, R.raw.set_1, R.raw.set_2, R.raw.set_3, R.raw.set_4, R.raw.set_5)
 
 @Composable
-fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: String?, consumed: () -> Unit) {
+fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: String?, openWriting: () -> Unit, consumed: () -> Unit) {
     val context = LocalContext.current
     val bank = remember { readSets(context.assets.open("sets.txt").bufferedReader().use { it.readLines() }) }
     val library = bank + coach.exercises.filter { it.part != 2 }
@@ -40,6 +40,7 @@ fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: S
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("題組練習", style = MaterialTheme.typography.headlineSmall)
         Text("每次一組，離線也能做。離開會保留作答。", style = MaterialTheme.typography.bodyMedium)
+        WritingEntry(coach, openWriting)
         library.groupBy { it.part }.forEach { (part, sets) ->
             Text("Part $part　${sets.first().skill}", style = MaterialTheme.typography.titleMedium)
             sets.forEachIndexed { index, set ->

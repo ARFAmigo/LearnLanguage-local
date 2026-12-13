@@ -101,6 +101,7 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
 
         // 1. upload answers + lookups + acks
         val sent = SyncRequest(
+            writing = snapshot.coach.writing.filterNot { it.synced }.take(100).map { it.copy(usedTips = emptyMap()) },
             reports = snapshot.coach.reports,
             part5Cap = snapshot.pendingPart5Cap,
             level = snapshot.level.takeIf { snapshot.levelDirty },
@@ -181,7 +182,9 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         resp.reviewItems.forEach { items[it.id] = it }
         resp.blockedReviews.forEach { items.remove(it) }
         s.copy(
-            coach = s.coach.copy(blocked = s.coach.blocked + resp.blocked),
+            coach = s.coach.copy(writing = s.coach.writing.map {
+                if (it.uid in resp.writingAck) it.copy(synced = true) else it
+            }, blocked = s.coach.blocked + resp.blocked),
             pendingAttempts = s.pendingAttempts.filterNot { it.clientUuid in handled },
             pendingLookups = s.pendingLookups.filterNot { it.clientUuid in sentLookups },
             pendingAcks = s.pendingAcks - resp.ackedPackIds.toSet(),
