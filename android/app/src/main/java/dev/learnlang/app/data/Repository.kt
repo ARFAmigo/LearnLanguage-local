@@ -261,8 +261,7 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
     suspend fun startPart5(review: Boolean = false, count: Int? = null, topic: String? = null) = update { s ->
         if (s.part5Session != null && s.part5Session.submittedAt == null) return@update s
         val ids = if (topic == null) s.practiceIds(review, count ?: s.part5Size)
-                  else s.available5().filter { it.title == topic }.flatMap { it.questions }.map { it.id }
-                      .sortedBy { id -> s.coach.log.indexOfLast { it.id == id } }.take(3)
+                  else s.topicIds(topic)
         if (ids.isEmpty()) return@update s.copy(part5Session = null)
         s.copy(part5Session = Part5Session(ids, startedAt = OffsetDateTime.now().toString()))
     }

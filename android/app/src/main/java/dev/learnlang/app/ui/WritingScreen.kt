@@ -154,28 +154,77 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 }
             }
             if (draft.feedback.isNotEmpty()) {
-                Text(when (draft.feedback) {
-                    "ok" -> "答對了　·　"+outcomes[draft.outcome()]
-                    "error" -> "這裡可以調整"
-                    "show" -> "對照例句，記住這次的用法"
+                val orderHint = q.orderHint(draft)
+                val guide = q.guide()
+                val change = if (draft.feedback == "error") q.correction(draft.submitted) else null
+                var expanded by rememberSaveable(draft.feedback, draft.submitted) { mutableStateOf(false) }
+                val model = orderHint?.model ?: q.answers.first()
+                val title = when {
+                    orderHint != null -> "試試另一種排法 · 不計錯"
+                    draft.feedback == "ok" -> "答對了　·　"+outcomes[draft.outcome()]
+                    draft.feedback == "error" -> "改一個地方就好"
+                    draft.feedback == "show" -> "一起拆解這句話"
                     else -> "這種寫法待核對，不計對錯"
-                }, style = MaterialTheme.typography.titleMedium, color = Ink.Review.color)
+                }
+                val accent = if (orderHint != null || change != null) Ink.Reading.color else Ink.Review.color
+                Text(title, style = MaterialTheme.typography.titleMedium, color = accent)
                 if (draft.submitted.isNotEmpty()) Text(draft.submitted, style = MaterialTheme.typography.titleLarge)
-                if (draft.feedback == "error") Text(q.note)
-                if (draft.feedback != "error" || saved) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = accent.copy(alpha=.09f))) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when {
+                            orderHint != null -> {
+                                Text("第 ${orderHint.keep+1} 格　${orderHint.selected} → ${orderHint.suggested}",
+                                    color = accent, fontWeight = FontWeight.Bold)
+                                Text(orderHint.why)
+                            }
+                            change != null -> {
+                                Text("${change.first} → ${change.second}", color = accent,
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(guide.why)
+                            }
+                            else -> {
+                                Text("參考句怎麼組", color = accent, fontWeight = FontWeight.Bold)
+                                Text(guide.pattern)
+                                if (draft.feedback != "ok") Text(guide.why)
+                            }
+                        }
+                    }
+                }
+                if (!saved && draft.feedback in listOf("error", "check")) {
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                        draft = draft.copy(feedback = "", help = maxOf(1,draft.help),
+                            order = orderHint?.let { draft.order.take(it.keep) } ?: draft.order)
+                    }) { Text(if (orderHint == null) "再寫一次" else "從第 ${orderHint.keep+1} 格重排") }
+                }
+                if (saved || draft.feedback == "show" || (draft.feedback == "check" && orderHint == null) || expanded) {
                     Text("參考句", style = MaterialTheme.typography.labelLarge)
-                    Text(q.answers.first(), style = MaterialTheme.typography.titleLarge)
-                    if (draft.feedback == "check") Text("可能還有其他譯法。請比對意思與用字，這句會單獨列在進度表。")
-                    OutlinedButton(onClick = { vm.speak(q.answers.first()) }) { Text("聽參考句") }
+                    Text(model, style = MaterialTheme.typography.titleLarge)
+                    if (draft.feedback == "check") Text("這是其中一種說法。請比對意思和語序，其他寫法也可能成立。")
+                    OutlinedButton(onClick = { vm.speak(model) }) { Text("聽參考句") }
+                }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "收起詳解" else "看句型拆解與另一個例子")
+                }
+                if (expanded) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (change != null || orderHint != null) Text(guide.pattern, color = Ink.Grammar.color)
+                            Text(q.chunks.joinToString("  /  ") { it.text }, fontWeight = FontWeight.Bold)
+                            if (orderHint != null || draft.feedback == "ok") Text(guide.why)
+                            Text("換個例子", color = Ink.Review.color, fontWeight = FontWeight.Bold)
+                            Text(guide.example)
+                            Text(guide.meaning)
+                            TextButton(onClick = { vm.speak(guide.example.substringAfter("→ ").substringAfter("= ")) }) {
+                                Text("聽例句")
+                            }
+                        }
+                    }
                 }
                 if (saved) {
                     Text("已保存 · 今天已練 $count 句", color = Ink.Review.color)
                     Button(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("今天先到這裡") }
                     if (count < 3) TextButton(onClick = { draft = next() }) { Text("再試一句") }
                 } else {
-                    if (draft.feedback in listOf("error", "check")) Button(onClick = {
-                        draft = draft.copy(feedback = "", help = maxOf(1,draft.help))
-                    }) { Text("再寫一次") }
                     OutlinedButton(onClick = { finish() }) {
                         Text(when (draft.feedback) {
                             "error" -> "看解答並完成"

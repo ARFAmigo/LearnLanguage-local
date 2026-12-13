@@ -119,6 +119,7 @@ fun App(vm: AppViewModel = viewModel()) {
                                 onFinish = vm::finishPlacement)
             } else if (part5Open && state.part5Session != null) {
                 Part5Screen(state, modifier, Part5Actions(
+                    lessonResults = state.coach.lessonResults, recordLesson = vm::recordLesson,
                     unsure = vm::unsure, report = vm::report, excluded = state.coach.blocked + state.coach.reports.keys,
                     choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
                     save = vm::savePart5Time, leave = vm::leavePart5, close = vm::closePart5,

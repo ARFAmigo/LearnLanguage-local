@@ -12,6 +12,20 @@ class CoachTest {
              passage = "", questions = listOf(Question(it,1,"form_cloze","____",emptyList(),"A","")))
     }
 
+    @Test fun part5FocusChangesWithCorrection() {
+        val history = listOf(ResultLog(day,1,"詞性",false),ResultLog(day,3,"詞性",false),
+            ResultLog(day,2,"文法",true,true),ResultLog(day,4,"文法",true))
+        val state = AppState(part5Items=packs, answers=history.associate { it.id to "A" }, coach=Coach(log=history))
+        val focus = requireNotNull(state.part5Focus())
+        assertEquals("詞性",focus.rate.name)
+        assertEquals(3,focus.latest?.id)
+        assertEquals(listOf(5,1,3),focus.questions)
+        assertEquals(5,state.practiceIds(false,2).first())
+        val changed = state.copy(coach=Coach(log=history+ResultLog(day,3,"詞性",true),reports=mapOf(1 to "壞題")))
+        assertEquals("文法",changed.part5Focus()?.rate?.name)
+        assertNull(changed.copy(coach=changed.coach.copy(blocked=setOf(2))).part5Focus())
+    }
+
     @Test fun pauseShiftsEnd() {
         for (length in listOf(30,60,90)) {
             val c = Coach(start = day, days = length, paused = "2026-12-14")

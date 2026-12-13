@@ -200,6 +200,7 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
             Spacer(Modifier.height(2.dp))
         }
     }
+    Part5FocusCard(state, vm, openPart5)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("自主練習", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         if (running) TextButton(onClick = { vm.coach { it.copy(light = if (light) it.light-date else it.light+date) } }) {
@@ -226,8 +227,11 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
         title = { Text("錯題與沒把握") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("各考點答對題數（含重練）")
-                    log.groupBy { it.skill }.forEach { (skill, rows) -> Text("$skill　${rows.count { it.correct }}/${rows.size}") }
+                    Text("Part 5 各考點 · 最近 12 題，每題取最後一次")
+                    c.part5Evidence().forEach { (skill, rows) ->
+                        val rate = rows.map { it.correct }.rate(skill)
+                        Text("$skill　${rate.summary}",color = rate.tone())
+                    }
                     if (weak.isEmpty()) Text("目前沒有待加強的 Part 5 題目。")
                     else Button(onClick = { dialog = ""; vm.practice(true, 5) }) { Text("練習弱點 · 最多 5 題") }
                     val questions = state.available5().flatMap { it.questions }.associateBy { it.id }
@@ -241,4 +245,50 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
                     }
             }
         }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("完成") } })
+}
+
+@Composable
+private fun Part5FocusCard(state: AppState, vm: AppViewModel, resume: () -> Unit) {
+    val pick = remember(state) { state.part5Focus() } ?: return
+    val rate = pick.rate
+    val open = state.part5Session?.let { it.submittedAt == null } == true
+    val sample = state.available5().flatMap { it.questions }.find { it.id == pick.latest?.id }
+    val newCount = pick.questions.count { it !in state.answers }
+    var detail by rememberSaveable(rate.name, sample?.id) { mutableStateOf(false) }
+    val accent = Ink.Reading.color
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = .085f))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Part 5　·　"+when {
+                rate.n < 3 -> "先練看看，資料累積中"
+                rate.label == "加強" -> "優先加強"
+                else -> "建議複習"
+            }, color = accent, style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(rate.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text("答對 ${rate.hits}/${rate.n}　${rate.percent}%", color = accent, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = { rate.percent / 100f }, modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = accent, trackColor = accent.copy(alpha = .15f))
+            Text("最近 ${rate.n} 題，答錯 ${pick.misses} 題、答對但沒把握 ${pick.unsure} 題。每題取最後一次。",
+                style = MaterialTheme.typography.bodyMedium)
+            lessons.find { it.title == rate.name }?.let { Text(it.rule, style = MaterialTheme.typography.bodyMedium) }
+            if (sample != null) {
+                TextButton(onClick = { detail = !detail }) {
+                    Text(if (detail) "收起" else if (pick.latest?.correct == false) "看最近錯題與解析" else "看沒把握的題目")
+                }
+                if (detail) {
+                    Text(sample.stem)
+                    sample.options.getOrNull(sample.answer.first().code - 'A'.code)?.let {
+                        Text("正解　${it.text}", color = Ink.Review.color, fontWeight = FontWeight.Bold)
+                    }
+                    Text(sample.explanationZh)
+                }
+            }
+            if (open) Text("目前有未交卷的練習，會先保留你的作答。", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { if (open) resume() else vm.topic(rate.name) }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (open) "繼續未完成的 Part 5" else "加強${rate.name} · ${pick.questions.size} 題（新題 $newCount）")
+            }
+        }
+    }
 }

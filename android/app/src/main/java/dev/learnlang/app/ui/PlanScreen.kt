@@ -144,6 +144,7 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                     1 -> {
                         val done = elapsed.count { it.met }
                         val rows = elapsed.flatMap { it.rows }
+                        StrengthPanel(c)
                         WritingProgress(c, today, vm)
                         Panel {
                             Text("整期進度", style = MaterialTheme.typography.titleMedium)
@@ -238,6 +239,48 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun SkillRate.tone() = when (label) {
+    "擅長" -> Ink.Review.color
+    "加強" -> Ink.Reading.color
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@Composable
+private fun StrengthPanel(c: Coach) {
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    val rates = when (page) {
+        0 -> lessons.map { c.grammarRate(it.title) }
+        1 -> c.writingRates()
+        else -> c.testRates()
+    }.sortedByDescending { it.priority }
+    Panel {
+        Text("強弱分析", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("文法","中翻英","多益").forEachIndexed { i,name ->
+                FilterChip(selected = i==page, onClick = { page=i }, label={ Text(name) })
+            }
+        }
+        Text(when(page) {
+            0 -> "短課自測答對率。從「今日 → 文法與搭配詞」可優先補弱。"
+            1 -> "無提示答對／練習句數。排除待核對，使用提示表示仍需協助，不算答錯。"
+            else -> "每題取最後一次表現，排除已回報與停用題。"
+        }, style = MaterialTheme.typography.bodyMedium)
+        Text("每項最多取最近 12 筆。未滿 3 筆先累積，低於 60% 加強，達 80% 列為擅長。",
+            style = MaterialTheme.typography.bodySmall)
+        if (rates.none { it.n > 0 }) Text("完成練習後，這裡會顯示各考點的表現。")
+        for (rate in rates.filter { it.n > 0 }) {
+            val tone = rate.tone()
+            Row {
+                Text(rate.name, Modifier.weight(1f))
+                Text(rate.summary, color = tone)
+            }
+            LinearProgressIndicator(progress = { rate.percent/100f }, color = tone,
+                trackColor = tone.copy(alpha = .12f), modifier = Modifier.fillMaxWidth().height(6.dp))
         }
     }
 }

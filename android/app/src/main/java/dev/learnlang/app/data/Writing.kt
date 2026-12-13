@@ -43,14 +43,25 @@ fun normalizeWriting(text: String, lang: String = "en"): String {
 
 data class WritingTask(
     val id: String, val topic: String, val zh: String, val chunks: List<Piece>,
-    val answers: List<String>, val tips: List<WordHelp>, val mistake: String, val note: String,
+    val answers: List<String>, val tips: List<WordHelp>, val mistake: String, val note: String, val wrongPart: String, val rightPart: String,
     val lang: String = "en"
 ) {
+    // Match a known error only inside a reviewed sentence, including the alternate order.
+    fun correction(input: String): Pair<String, String>? {
+        val source = normalizeWriting(input,lang)
+        val from = normalizeWriting(wrongPart,lang)
+        val replacement = normalizeWriting(rightPart,lang)
+        if (from.isEmpty() || replacement.isEmpty()) return null
+        return if (answers.take(2).any { model ->
+            " ${normalizeWriting(model,lang)} ".replace(" $replacement ", " $from ").trim() == source
+        }) from to replacement else null
+    }
+
     fun grade(input: String): String {
         val normalized = normalizeWriting(input, lang)
         return when {
             answers.any { normalizeWriting(it, lang) == normalized } -> "ok"
-            normalized == normalizeWriting(mistake, lang) -> "error"
+            correction(input) != null -> "error"
             else -> "check"
         }
     }
@@ -129,18 +140,22 @@ must|他今天必須簽署合約。|he/must/sign/the contract/today|簽署/sign/
             else listOf(words.last()) + words.dropLast(1)
         val combo = help[1]+" "+words[verb+1]
         val accepted = mutableListOf(words.sentence(), alt.sentence(), p[5])
-        if (type == "request") accepted += words.dropLast(1).sentence()
-        if (type == "negative") accepted += words.sentence().replace("did not","didn't")
+        if (type == "request") {
+            accepted += words.dropLast(1).sentence()
+            accepted += (listOf("please") + words.dropLast(1)).sentence()
+        }
+        if (type == "negative") accepted += accepted.take(2).map { it.replace("did not","didn't") }
         if (type == "reason" && help[1]=="postpone") accepted += accepted.take(2).map { it.replace("postpone","put off") }
         WritingTask("$type-${i%5}", topics.getValue(type), p[1], words.map(::Piece), accepted,
             listOf(WordHelp(help[0],help[1],combo), WordHelp(help[2],help[3],combo)),
-            words.toMutableList().apply { set(wrong, p[4]) }.sentence(), note)
+            words.toMutableList().apply { set(wrong, p[4]) }.sentence(), note, p[4], fixed)
     }.sortedBy { it.id.last() }
 }
 
 fun Coach.nextWriting(today: LocalDate, due: Set<String>): WritingTask {
     val history = writing.filter { it.lang == "en" }
     val seen = history.withIndex().associateBy { it.value.task }
+    val rates = writingRates().associateBy { it.name }
     val previous = history.associateBy { it.task.substringBefore('-') }
     return writingBank.minBy { q ->
         val last = previous[q.id.substringBefore('-')]
@@ -148,7 +163,8 @@ fun Coach.nextWriting(today: LocalDate, due: Set<String>): WritingTask {
         val repeat = seen[q.id]
         (if (repeat == null) 0 else 10000 + repeat.index + if (last?.task == q.id) 1000 else 0) +
             (if (age != null && age < 2) 500 else 0) -
-            (if (age != null && age >= 2 && last.result !in listOf("solo","check")) 100 else 0) -
+            (if (age != null && age >= 2 && last.first != "check" && last.result !in listOf("solo","check")) 40 else 0) -
+            (if (age != null && age >= 2) ((rates[q.topic]?.priority ?: 0.0)*100).toInt() else 0) -
             (if (q.tips.any { it.lemma in due }) 30 else 0)
     }
 }

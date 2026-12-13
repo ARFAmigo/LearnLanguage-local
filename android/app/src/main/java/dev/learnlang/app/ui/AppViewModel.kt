@@ -7,6 +7,7 @@ import dev.learnlang.app.LearnApp
 import dev.learnlang.app.SyncScheduler
 import dev.learnlang.app.data.ApiException
 import dev.learnlang.app.data.AppState
+import dev.learnlang.app.data.answerLesson
 import dev.learnlang.app.data.DictEntry
 import dev.learnlang.app.data.Suggestion
 import dev.learnlang.app.data.Word
@@ -139,6 +140,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _part5Open = MutableStateFlow(false)
     val part5Open: StateFlow<Boolean> = _part5Open.asStateFlow()
+
+    fun recordLesson(title: String, position: Int, correct: Boolean) {
+        coach { it.answerLesson(title, position, correct) }
+    }
 
     fun coach(change: (dev.learnlang.app.data.Coach) -> dev.learnlang.app.data.Coach) =
         viewModelScope.launch { repo.coach(change) }

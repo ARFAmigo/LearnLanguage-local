@@ -41,42 +41,67 @@ internal val lessons = listOf(
 )
 
 @Composable
-internal fun MiniLesson(lesson: Lesson) {
-    var shown by rememberSaveable(lesson.title) { mutableStateOf(false) }
+internal fun MiniLesson(lesson: Lesson, completed: Int, record: (String, Int, Boolean) -> Unit) {
     Text(lesson.rule, style = MaterialTheme.typography.bodyMedium)
     Text(lesson.example, color = Ink.Grammar.color)
     Text(lesson.translation, style = MaterialTheme.typography.bodyMedium)
     Text(lesson.trap, style = MaterialTheme.typography.bodyMedium)
     HorizontalDivider()
-    Text("試試看", color = Ink.Review.color, style = MaterialTheme.typography.labelLarge)
-    Text(lesson.prompt)
-    TextButton(onClick = { shown = !shown }) { Text(if (shown) "答案　${lesson.answer}" else "想好了，看答案") }
+    LessonQuiz(lesson, completed, { pos, ok -> record(lesson.title,pos,ok) })
 }
 
 @Composable
 internal fun GrammarLibrary(state: AppState, vm: AppViewModel) {
     var topic by rememberSaveable { mutableStateOf("") }
-    StudyRow("Aa", Ink.Grammar, "文法與搭配詞", "${lessons.size} 堂短課 · 例句與小測驗", "選課") { topic = "list" }
+    StudyRow("Aa", Ink.Grammar, "文法與搭配詞", "${lessons.size} 堂短課 · 每堂 4 題輪替", "選課") { topic = "list" }
     if (topic.isEmpty()) return
+    var attempted by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val c = state.coach
     val lesson = lessons.find { it.title == topic }
     val unfinished = state.part5Session?.submittedAt == null && state.part5Session != null
     val available = state.available5().any { it.title == topic }
-    AlertDialog(onDismissRequest = { topic = "" }, title = { Text(lesson?.title ?: "選一堂短課") },
+    AlertDialog(onDismissRequest = { topic = "" }, title = { Text(lesson?.title ?: if (topic == "adaptive") "優先補弱" else "選一堂短課") },
         text = {
             key(topic) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (lesson == null) lessons.forEachIndexed { i, unit ->
-                        TextButton(onClick = { topic = unit.title }) { Text("${i+1}　${unit.title}") }
+                    if (topic == "adaptive") {
+                        val current by rememberSaveable(attempted.size) {
+                            mutableStateOf(c.suggestLesson(lessons.map { it.title },attempted))
+                        }
+                        val item = lessons.first { it.title == current }
+                        val done = c.lessonResults[current].orEmpty().size
+                        Text("第 ${attempted.size+1} / 3 題　·　$current", style = MaterialTheme.typography.titleMedium)
+                        Text(c.grammarRate(current).summary, color = Ink.Review.color)
+                        key(current) {
+                            LessonQuiz(item, done, { pos, ok -> vm.recordLesson(current,pos,ok) },
+                                next = {
+                                    if (attempted.size == 2) topic = "list"
+                                    else attempted = attempted + current
+                                }, nextLabel = if (attempted.size == 2) "完成 · 看各項表現" else "下一個考點")
+                        }
+                    } else if (lesson == null) {
+                        Button(onClick = { attempted = emptyList(); topic = "adaptive" }, modifier = Modifier.fillMaxWidth()) {
+                            Text("優先補弱 · 3 題")
+                        }
+                        Text("先練較容易錯的兩項，再練一項較少碰到的考點。每答一題就會更新。", style = MaterialTheme.typography.bodySmall)
+                        Text("每項最近 12 次 · 答對數／作答數", color = Ink.Reading.color)
+                        lessons.forEachIndexed { i, unit ->
+                            val rate = c.grammarRate(unit.title)
+                            TextButton(onClick = { topic = unit.title }, modifier = Modifier.fillMaxWidth()) {
+                                Text("${i+1}　${unit.title}", Modifier.weight(1f))
+                                Text(rate.summary, style = MaterialTheme.typography.bodySmall, color = rate.tone())
+                            }
+                        }
                     } else {
-                        MiniLesson(lesson)
+                        MiniLesson(lesson, c.lessonResults[lesson.title].orEmpty().size, vm::recordLesson)
                         if (available) {
                             if (unfinished) Text("先交卷目前的 Part 5，就可以練這個考點。",style=MaterialTheme.typography.bodySmall)
-                            else Button(onClick = { topic = ""; vm.topic(lesson.title) }) { Text("練這個考點 · 最多 3 題") }
+                            else Button(onClick = { topic = ""; vm.topic(lesson.title) }) { Text("加練 Part 5 · 最多 3 題") }
                         }
                     }
                 }
             }
         },
-        dismissButton = { if (lesson != null) TextButton(onClick = { topic = "list" }) { Text("選課") } },
+        dismissButton = { if (topic != "list") TextButton(onClick = { topic = "list" }) { Text("選課") } },
         confirmButton = { TextButton(onClick = { topic = "" }) { Text("關閉") } })
 }

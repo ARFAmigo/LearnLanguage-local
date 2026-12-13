@@ -51,6 +51,8 @@ private val Right: Color @Composable get() = Ink.Review.color
 private val Miss: Color @Composable get() = Ink.Mistake.color
 
 class Part5Actions(
+    val lessonResults: Map<String,List<Boolean>>,
+    val recordLesson: (String, Int, Boolean) -> Unit,
     val unsure: (Int) -> Unit,
     val report: (Int, String) -> Unit,
     val excluded: Set<Int>,
@@ -220,7 +222,7 @@ private fun Part5Result(session: Part5Session, questions: List<Question>, kinds:
 
         Text("詳解", style = MaterialTheme.typography.titleMedium)
         questions.forEachIndexed { i, q ->
-            ResultCard(i + 1, q, session.draft[q.id], kinds[q.id])
+            ResultCard(i + 1, q, session.draft[q.id], kinds[q.id], actions)
             var flag by remember(q.id) { mutableStateOf(false) }
             TextButton(onClick = { flag = true }) { Text("回報第 ${i+1} 題並停用") }
             if (flag) AlertDialog(onDismissRequest = { flag = false }, title = { Text("哪裡有問題？") },
@@ -240,7 +242,7 @@ private fun Part5Result(session: Part5Session, questions: List<Question>, kinds:
 }
 
 @Composable
-private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?) {
+private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?, actions: Part5Actions) {
     val ok = chosen == q.answer
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,7 +285,7 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?) {
             lessons.find { it.title == kind }?.let { unit ->
                 var show by remember(q.id) { mutableStateOf(false) }
                 TextButton(onClick = { show = !show }) { Text(if (show) "收合短課" else "讀懂${unit.title} ›") }
-                if (show) MiniLesson(unit)
+                if (show) MiniLesson(unit, actions.lessonResults[unit.title].orEmpty().size, actions.recordLesson)
             }
         }
     }

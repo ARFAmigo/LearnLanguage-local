@@ -11,6 +11,7 @@ data class ResultLog(val day: String, val id: Int, val skill: String, val correc
 
 @Serializable
 data class Coach(
+    val lessonResults: Map<String,List<Boolean>> = emptyMap(),
     val writing: List<WritingLog> = emptyList(),
     // Local-only text for optional comparison. Never included in SyncRequest.
     val writingChecks: Map<String,String> = emptyMap(),
@@ -72,11 +73,18 @@ fun AppState.practiceIds(review: Boolean, count: Int): List<Int> {
     val all = available5().flatMap { p -> p.questions.map { it.id to p.title } }.toMap()
     val fresh = all.keys.filterNot { it in answers }
     if (!review) {
-        if (fresh.isNotEmpty()) return fresh.take(count)
+        if (fresh.isNotEmpty()) {
+            val weights = coach.testRates().associate { it.name to it.priority }
+            val priority = fresh.sortedByDescending { weights[all[it]] ?: 1.0/3 }
+            // Prefer weaker skills but retain at least one other topic when available.
+            val main = all[priority.first()]
+            val mix = priority.firstOrNull { all[it] != main }
+            return (priority.take(2) + listOfNotNull(mix) + priority).distinct().take(count)
+        }
         val last = coach.activeLog().mapIndexed { i, r -> r.id to i }.toMap()
         return all.keys.sortedBy { last[it] ?: -1 }.take(count)
     }
-    val preferred = coach.focus(LocalDate.now(), false)?.skill
+    val preferred = part5Focus()?.rate?.name
     val weak = coach.weak().sortedByDescending { it.skill == preferred }
     val variants = weak.mapNotNull { r -> fresh.firstOrNull { all[it] == r.skill } }
     val originals = weak.map { it.id }.filter { it in all }
