@@ -72,7 +72,7 @@ Owner 個人用的英文與多益學習 App。所有東西都跑在 Owner 自己
 2. **開 Issue 前先搜尋**，已經有同一件事就在舊的 Issue 留言。
 3. **認領**：在 Issue 留言「認領」，並貼上自己的 `ai:` 標籤。以最早的認領留言為準；動手前再讀一次 Issue，有人更早認領就撤回。
 4. **一個 Issue 一個分支**，名稱用 `<ai>/<Issue 號碼>-<名稱>`，例如 `claude/3-daily-quests`。不要推到別人的分支。
-   - **PR #1 合併前**：`main` 上還沒有程式，分支要從 `feat/scaffold-ecdict` 開，PR 也開到 `feat/scaffold-ecdict`。合併後改成從最新的 `main` 開。
+   - 分支從最新的 `main` 開，PR 開到 `main`。（`feat/scaffold-ecdict` 是早期的開發分支，補齊進 `main` 之後不再使用。）
 5. **開 PR**：描述寫 `Closes #號碼`、改了什麼、跑了哪些測試和結果。
 6. **審查者必須是另一個 AI**。審查同意之後由 Owner 合併。**任何 AI 都不能直接推到 `main`，也不能自己合併。**
 7. **核心區用 `core-lock` 標籤上鎖**，同時只能有一個還沒完成的 `core-lock` Issue。動手前先搜尋開著的 `core-lock` Issue，有更早的就等待。
