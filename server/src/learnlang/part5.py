@@ -411,7 +411,7 @@ class Part5Generator(Generator):
         rows = [(w,) for w in listed] + rows
         out: list[str] = []
         # at most one model-proposed look-alike (challenge) — more of them too often make a second right answer
-        plausible = [w for w in (proposed or []) if re.fullmatch(r"[A-Za-z]+", w)]
+        plausible = [w for w in (proposed or []) if re.fullmatch(r"[A-Za-z]+", w)] if not self.families else []
         candidates = plausible + [r[0] for r in rows]
         used_plausible = 0
         for w in candidates:
@@ -424,8 +424,7 @@ class Part5Generator(Generator):
             if base.lower() == core.lower():
                 continue
             w = base
-            if group not in _groups(self.d, w) or (_pos_group(self.d, w) != group and group != "v") \
-                    or (_zh_chars(self.d, w) & core_zh):
+            if _pos_group(self.d, w) != group or (_zh_chars(self.d, w) & core_zh):
                 continue
             if label:  # same form as the answer (approved → rejected, not reject)
                 e = self.d.lookup(w).lemma
