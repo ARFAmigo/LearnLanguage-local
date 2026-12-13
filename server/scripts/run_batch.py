@@ -11,11 +11,12 @@ import argparse
 import fcntl
 import logging
 import random
+import time
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from learnlang import batch, db
+from learnlang import batch, db, refill
 from learnlang.config import get_settings
 from learnlang.dictionary import Dictionary
 from learnlang.ollama import Ollama
@@ -48,6 +49,16 @@ def main() -> int:
     conn = db.connect(settings.db_path)
     decision = batch.decide(conn, datetime.now(), batch.free_memory_pct(), force=args.force, count=args.count,
                               profile_id=profile.id)
+    night = batch.in_night(datetime.now())
+    if night:
+        llm = Ollama(settings.ollama_url, profile.model, num_predict=500)
+        if llm.available():
+            end = time.monotonic() + min(1200, batch.budget_seconds(datetime.now()))
+            refill.refill(conn, profile, llm, random.Random(args.seed), lambda: time.monotonic() >= end)
+            log.info("新題型審核統計 %s", refill.quality(conn, profile.id))
+            if not decision.run or not batch.in_night(datetime.now()):
+                llm.unload()
+                return 0
     if not decision.run:
         return 0  # stay quiet: this runs every 15 minutes
     log.info("開始：%s", decision.reason)
@@ -61,7 +72,7 @@ def main() -> int:
     log.info("時間上限 %.0f 分鐘", budget / 60)
     summary = batch.run(conn, Dictionary(settings.dict_en_path), profile, llm, decision.count,
                         random.Random(args.seed), budget_s=budget, finish_jobs=batch.in_night(now) or args.force)
-    log.info("完成：Part 5 %d 題（退件 %d）、題包 %d 組（退件 %d）、%d 個字的 %d 個關係字、耗時 %.1f 分鐘",
+    log.info("完成待審草稿：Part 5 %d 題（退件 %d）、題包 %d 組（退件 %d）、%d 個字的 %d 個關係字、耗時 %.1f 分鐘",
              summary["part5"], summary["part5_rejected"], summary["produced"], summary["rejected"],
              summary["enriched_words"], summary["relations"], summary["minutes"])
     for note in summary["notes"]:

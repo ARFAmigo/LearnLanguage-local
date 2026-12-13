@@ -214,6 +214,7 @@ data class StockCapIn(val cap: Int, @SerialName("set_at") val setAt: String)
 
 @Serializable
 data class SyncRequest(
+    val reports: Map<Int, String> = emptyMap(),
     @SerialName("stock_cap") val stockCap: StockCapIn? = null,
     @SerialName("part5_cap") val part5Cap: StockCapIn? = null,
     val level: LevelIO? = null,
@@ -251,6 +252,10 @@ data class BatchStatus(
 
 @Serializable
 data class SyncResponse(
+    val exercises: List<PracticeSet> = emptyList(),
+    val quality: Map<String, Int> = emptyMap(),
+    @SerialName("blocked_reviews") val blockedReviews: Set<Int> = emptySet(),
+    val blocked: Set<Int> = emptySet(),
     @SerialName("server_time") val serverTime: String,
     @SerialName("accepted_attempts") val acceptedAttempts: List<String>,
     @SerialName("duplicate_attempts") val duplicateAttempts: List<String>,
@@ -277,6 +282,7 @@ data class LookupEntry(
 
 @Serializable
 data class AppState(
+    val coach: Coach = Coach(),
     val serverUrl: String = "",
     val serverUrlCustom: Boolean = false, // false: follow the build's default URL
     val token: String = "",
@@ -310,6 +316,7 @@ data class AppState(
 @Serializable
 data class Part5Session(
     val questionIds: List<Int>,
+    val unsure: Set<Int> = emptySet(),
     val draft: Map<Int, String> = emptyMap(), // questionId -> letter, changeable until submitted
     val current: Int = 0,
     val elapsedSec: Int = 0,                  // time spent on this screen only (not while the app is closed)

@@ -141,11 +141,19 @@ def plan_packs(conn: sqlite3.Connection, d: Dictionary, profile: Profile, n: int
         plans.append(Plan(
             core=core, review=chosen,
             genre=profile.genres[(i + rng.randrange(3)) % len(profile.genres)],
-            scene=profile.scenes[(i + rng.randrange(3)) % len(profile.scenes)],
+            scene=rng.choice(profile.scenes),
             seed=rng.randint(1, 1_000_000),
             level=level,
         ))
     return plans
+
+
+def stage(conn, profile, model, pack):
+    """Keep unreviewed text out of delivery, dictionary and review tables."""
+    kind = "part5" if pack["genre"] == "part5" else "reading"
+    key = f"candidate:{profile.id}:{kind}:{pack['slug']}"
+    payload = json.dumps({"model": model, "pack": pack}, ensure_ascii=False)
+    conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)", (key, payload, db.now_iso()))
 
 
 def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, count: int,
@@ -187,7 +195,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
                 try:
                     item = p5.generate_item(plan, kind, part5_mod.grammar_point_for(i // 3))
                     with conn:
-                        repo.insert_pack(conn, d, profile.id, profile.lang, item, source="llm", model=llm.model)
+                        stage(conn, profile, llm.model, item)
                     p5_made += 1
                     log.info("part5 ok: %s %s (%.0fs)", kind, plan.core, time.monotonic() - t)
                 except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question
@@ -208,7 +216,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             try:
                 pack = gen.generate(plan)
                 with conn:
-                    repo.insert_pack(conn, d, profile.id, profile.lang, pack, source="llm", model=llm.model)
+                    stage(conn, profile, llm.model, pack)
                 produced += 1
                 log.info("pack ok: %s (%s, %.0fs)", plan.core, pack["slug"], time.monotonic() - t)
             except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question

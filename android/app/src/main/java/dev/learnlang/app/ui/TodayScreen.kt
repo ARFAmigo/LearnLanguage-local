@@ -12,12 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,88 +30,42 @@ import dev.learnlang.app.data.ReviewItem
 import java.time.LocalDate
 
 @Composable
-fun TodayScreen(state: AppState, modifier: Modifier, onGrade: (ReviewItem, Boolean) -> Unit, onOpenReading: () -> Unit,
-                onRequestPacks: () -> Unit, onOpenPlacement: () -> Unit, onOpenPart5: () -> Unit) {
+fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
+                openSkill: (String) -> Unit, openPlan: () -> Unit, onGrade: (ReviewItem, Boolean) -> Unit,
+                onOpenReading: () -> Unit, onOpenPlacement: () -> Unit, onOpenPart5: () -> Unit) {
     val today = LocalDate.now().toString()
     val known = state.words.filter { it.status == "known" }.map { it.id }.toSet()
     val due = state.reviewItems.filter { it.dueAt <= today && state.reviewedOn[it.id] != today && it.wordId !in known }
     val doneToday = state.reviewedOn.count { it.value == today }
-    val unreadPacks = state.packs.count { p -> p.questions.any { it.id !in state.answers } }
-
+    val unread = Repository.unfinishedPacks(state)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-           verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (state.level == null) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("先做分級測驗", style = MaterialTheme.typography.titleMedium)
-                    Text("20 題、大約 3 分鐘。知道你的級別後，出題會挑適合你的單字和難度。",
-                         style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onOpenPlacement) { Text("開始測驗") }
-                }
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        CoachCard(state, vm, onOpenPart5, openPlan, openSkill)
+        Text("複習與閱讀", style = MaterialTheme.typography.titleMedium)
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        StudyRow("字", Ink.Review, "單字複習", if (due.isEmpty()) "今天已完成 $doneToday 題" else "待複習 ${due.size} 題",
+            if (due.isEmpty()) "已完成" else if (expanded) "收合" else "展開", due.isNotEmpty()) { expanded = !expanded }
+        if (expanded) due.firstOrNull()?.let { ReviewCard(it, state, onGrade) }
+        StudyRow("文", Ink.Reading, "短文閱讀", "還有 $unread 篇未完成", "選文章", state.packs.isNotEmpty(), onOpenReading)
+        if (state.coach.listenLater.isNotEmpty()) {
+            var open by rememberSaveable { mutableStateOf(false) }
+            StudyRow("聽", Ink.Audio, "精聽收藏", "${state.coach.listenLater.size} 句待複習", "重聽") { open = true }
+            if (open) {
+                val saved = remember { state.coach.listenLater.joinToString("\n") }
+                ShadowDialog(vm, saved) { open = false }
             }
         }
-        Text("今日複習", style = MaterialTheme.typography.headlineSmall)
-        Text("待複習 ${due.size} 題・今天已完成 $doneToday 題", style = MaterialTheme.typography.bodyMedium)
-
-        val item = due.firstOrNull()
-        if (item == null) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(if (state.reviewItems.isEmpty()) "還沒有複習項目。先讀一篇短文、作答後就會出現。"
-                         else "今天的複習都完成了 🎉", style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        } else {
-            ReviewCard(item, state, onGrade)
-        }
-
-        HorizontalDivider()
-        Part5Card(state, onOpenPart5)
-
-        HorizontalDivider()
-        Text("閱讀", style = MaterialTheme.typography.titleMedium)
-        Text(if (unreadPacks > 0) "還有 $unreadPacks 篇短文沒做完" else "題包都做完了，同步後會有新的",
-             style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = onOpenReading, enabled = state.packs.isNotEmpty()) { Text("讀一篇") }
-
-        HorizontalDivider()
-        GenerationCard(state, onRequestPacks)
+        GrammarLibrary(state, vm)
+        if (state.level == null) OutlinedButton(onClick = onOpenPlacement) { Text("英文分級測驗 · 約 3 分鐘") }
     }
 }
 
 @Composable
-private fun Part5Card(state: AppState, onOpen: () -> Unit) {
-    val session = state.part5Session?.takeIf { it.submittedAt == null }
-    val onPhone = Repository.unansweredPart5(state)
-    Text("Part 5 單句填空", style = MaterialTheme.typography.titleMedium)
-    when {
-        session != null -> {
-            Text("上次的 ${session.questionIds.size} 題還沒交卷（已答 ${session.draft.size} 題）",
-                 style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onOpen) { Text("繼續作答") }
-        }
-        onPhone > 0 -> {
-            val n = minOf(state.part5Size, onPhone)
-            Text("一次 $n 題，全部做完再交卷看詳解。手機上還有 $onPhone 題。" +
-                 (if (onPhone < state.part5Size) "（不足 ${state.part5Size} 題，同步後會補）" else ""),
-                 style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onOpen) { Text("開始練習（$n 題）") }
-        }
-        else -> Text("還沒有 Part 5 題目。Mac 每晚 02:00 起會出題，早上同步後就有。",
-                     style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun GenerationCard(state: AppState, onRequestPacks: () -> Unit) {
+fun GenerationCard(state: AppState, onRequestPacks: () -> Unit) {
     val batch = state.batch
     val pending = (batch?.pendingJobs ?: 0) > 0
-    Text("出題", style = MaterialTheme.typography.titleMedium)
-    Text(
-        if (pending) "已排程。Mac 有空時就會開始（最晚凌晨 2 點），明早同步後就有新題目。"
-        else "Mac 每晚 02:00 起會自動補題到上限（在「題庫」頁設定）。想睡前就先開始，可以按下面的按鈕。",
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    Text(if (pending) "已排程，草稿經過審核後才能同步。"
+         else "每天 02:00–06:30 產生草稿，通過審核後才會下載。", style = MaterialTheme.typography.bodyMedium)
     batch?.lastRun?.let { run ->
         val time = runCatching {
             val t = java.time.OffsetDateTime.parse(run.finishedAt ?: run.startedAt)
@@ -119,7 +73,7 @@ private fun GenerationCard(state: AppState, onRequestPacks: () -> Unit) {
             "%d/%d %02d:%02d".format(t.monthValue, t.dayOfMonth, t.hour, t.minute)
         }.getOrDefault("")
         Text(if (run.finishedAt == null) "出題中…（$time 開始）"
-             else "上次出題 $time：新增 ${run.produced} 組、退件 ${run.rejected} 組" +
+             else "上次出題 $time：短文草稿 ${run.produced} 組、退件 ${run.rejected} 組" +
                   (if (run.relations > 0) "、新增關係字 ${run.relations} 個" else ""),
              style = MaterialTheme.typography.bodySmall)
     }

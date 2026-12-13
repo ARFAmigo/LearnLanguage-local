@@ -46,6 +46,24 @@ class Api(private val baseUrl: String, private val token: String) {
         return AppJson.decodeFromString(request("GET", "/words$query"))
     }
 
+    fun downloadAudio(id: Int, dest: java.io.File) {
+        val conn = URL(baseUrl.trimEnd('/') + "/audio/$id").openConnection() as HttpURLConnection
+        val temp = java.io.File(dest.parentFile, "audio-$id.tmp")
+        try {
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 5000
+            conn.readTimeout = 20000
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            if (conn.responseCode != 200) throw java.io.IOException("音檔尚未就緒")
+            conn.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
+            if (temp.length() < 44 || temp.length() != conn.contentLengthLong || !temp.renameTo(dest))
+                throw java.io.IOException("音檔下載不完整")
+        } finally {
+            conn.disconnect()
+            temp.delete()
+        }
+    }
+
     private fun request(method: String, path: String, body: String? = null): String {
         val conn = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {

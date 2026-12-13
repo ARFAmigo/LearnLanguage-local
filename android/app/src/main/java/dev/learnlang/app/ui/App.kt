@@ -1,7 +1,5 @@
 package dev.learnlang.app.ui
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,11 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.learnlang.app.data.Levels
+import dev.learnlang.app.data.audioOrder
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -35,10 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,21 +50,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Today("今日", Icons.Filled.Home),
+    Sets("題組", Icons.Filled.PlayArrow),
     Read("閱讀", Icons.Filled.Email),
     Words("詞卡", Icons.Filled.Star),
     Stock("題庫", Icons.AutoMirrored.Filled.List),
-}
-
-@Composable
-private fun AppTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,6 +62,9 @@ fun App(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val sync by vm.sync.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    var stockAudio by rememberSaveable { mutableStateOf(intArrayOf()) }
+    var recommended by rememberSaveable { mutableStateOf<String?>(null) }
+    var planning by rememberSaveable { mutableStateOf(false) }
     var openPackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     val notice by vm.notice.collectAsStateWithLifecycle()
@@ -88,16 +75,17 @@ fun App(vm: AppViewModel = viewModel()) {
         notice?.let { snackbar.showSnackbar(it); vm.clearNotice() }
     }
 
-    AppTheme {
+    StudyTheme {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 TopAppBar(
                     title = {
                         Column {
-                            Text("LearnLanguage" + (state.level?.let { " · ${it.level}" } ?: ""))
+                            Text(if (part5Open) "單句填空" else if (planning) "學習規劃" else if (tab == Tab.Today) "今日學習" else if (tab == Tab.Stock) "題庫" else "LearnLanguage",
+                                 style = MaterialTheme.typography.titleLarge)
                             Text(syncLabel(sync, state.pendingAttempts.size + state.pendingLookups.size, state.lastSyncAt),
-                                 style = MaterialTheme.typography.labelSmall)
+                                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     },
                     actions = {
@@ -115,7 +103,7 @@ fun App(vm: AppViewModel = viewModel()) {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t && !part5Open,
-                            onClick = { tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
+                            onClick = { recommended = null; planning = false; tab = t; if (t != Tab.Read) openPackId = null; if (part5Open) vm.leavePart5(-1) },
                             icon = { Icon(t.icon, t.label) },
                             label = { Text(t.label) },
                         )
@@ -130,13 +118,18 @@ fun App(vm: AppViewModel = viewModel()) {
                                 onFinish = vm::finishPlacement)
             } else if (part5Open && state.part5Session != null) {
                 Part5Screen(state, modifier, Part5Actions(
+                    unsure = vm::unsure, report = vm::report, excluded = state.coach.blocked + state.coach.reports.keys,
                     choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
                     save = vm::savePart5Time, leave = vm::leavePart5, close = vm::closePart5,
                 ))
+            } else if (planning) {
+                PlanScreen(state.coach, vm, modifier, close = { planning = false },
+                    sets = { planning = false; tab = Tab.Sets })
             } else when (tab) {
-                Tab.Today -> TodayScreen(state, modifier, onGrade = vm::grade,
-                                         onOpenReading = { tab = Tab.Read }, onRequestPacks = vm::requestPacks,
+                Tab.Today -> TodayScreen(state, modifier, vm, openSkill = { recommended = it; tab = Tab.Sets }, openPlan = { planning = true }, onGrade = vm::grade,
+                                         onOpenReading = { tab = Tab.Read },
                                          onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
+                Tab.Sets -> SetScreen(state.coach, vm, modifier, recommended) { recommended = null }
                 Tab.Read -> {
                     val pack = state.packs.firstOrNull { it.id == openPackId }
                     if (pack == null) {
@@ -150,9 +143,22 @@ fun App(vm: AppViewModel = viewModel()) {
                     speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
                     lookup = vm::lookupDict, suggest = vm::suggest,
                 ))
-                Tab.Stock -> StockScreen(state, modifier, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap)
+                Tab.Stock -> StockScreen(state, modifier, vm::requestPacks, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
+                    when (shelf.part) {
+                        2 -> {
+                            val pool = state.coach.exercises.filter { it.part == 2 }.map { it.id } + tracks.indices
+                            stockAudio = state.coach.audioOrder(pool).take(3).toIntArray()
+                        }
+                        5 -> vm.openPart5()
+                        8 -> tab = Tab.Read
+                        else -> { recommended = shelf.title; tab = Tab.Sets }
+                    }
+                }
             }
         }
+
+        if (stockAudio.isNotEmpty()) Listening(vm, state.coach.exercises.filter { it.part == 2 },
+            stockAudio.toList()) { stockAudio = intArrayOf() }
 
         if (showSettings) {
             SettingsDialog(state.serverUrl, state.token, state.syncIntervalHours, state.level?.level, state.part5Size,
@@ -176,7 +182,7 @@ private fun syncLabel(sync: SyncStatus, pending: Int, lastSyncAt: String?): Stri
     } ?: "尚未同步"
     return when (sync) {
         SyncStatus.Running -> "同步中…"
-        is SyncStatus.Failed -> sync.message + queued
+        is SyncStatus.Failed -> (if (sync.message.startsWith("連不到")) "離線使用中" else sync.message) + queued
         else -> last + queued
     }
 }

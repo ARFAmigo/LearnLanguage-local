@@ -101,6 +101,7 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
 
         // 1. upload answers + lookups + acks
         val sent = SyncRequest(
+            reports = snapshot.coach.reports,
             part5Cap = snapshot.pendingPart5Cap,
             level = snapshot.level.takeIf { snapshot.levelDirty },
             wordStatus = snapshot.pendingWordStatus,
@@ -110,6 +111,15 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         )
         val resp = api.sync(sent)
         applySync(sent, resp)
+        val ready = resp.exercises.filter { set ->
+            if (!set.audio) true else {
+                val dest = File(file.parentFile, "exercise-${set.id}.wav")
+                dest.isFile || runCatching { api.downloadAudio(set.id, dest) }.isSuccess
+            }
+        }
+        update { s -> s.copy(coach = s.coach.copy(
+            exercises = (ready + s.coach.exercises).distinctBy { it.id }.sortedBy { it.id },
+            quality = resp.quality)) }
 
         // 2. new packs; acknowledge them only after they are saved locally.
         //    With no local packs (fresh install or cleared data) ask the server to restore everything,
@@ -169,7 +179,9 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         val results = resp.lookups.associateBy { it.clientUuid }
         val items = s.reviewItems.associateBy { it.id }.toMutableMap()
         resp.reviewItems.forEach { items[it.id] = it }
+        resp.blockedReviews.forEach { items.remove(it) }
         s.copy(
+            coach = s.coach.copy(blocked = s.coach.blocked + resp.blocked),
             pendingAttempts = s.pendingAttempts.filterNot { it.clientUuid in handled },
             pendingLookups = s.pendingLookups.filterNot { it.clientUuid in sentLookups },
             pendingAcks = s.pendingAcks - resp.ackedPackIds.toSet(),
@@ -241,9 +253,13 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
     }
 
     /** Starts a set with up to part5Size unanswered questions (keeps an unfinished set if there is one). */
-    suspend fun startPart5() = update { s ->
+    suspend fun coach(change: (Coach) -> Coach) = update { it.copy(coach = change(it.coach)) }
+
+    suspend fun startPart5(review: Boolean = false, count: Int? = null, topic: String? = null) = update { s ->
         if (s.part5Session != null && s.part5Session.submittedAt == null) return@update s
-        val ids = s.part5Items.flatMap { it.questions }.map { it.id }.filter { it !in s.answers }.take(s.part5Size)
+        val ids = if (topic == null) s.practiceIds(review, count ?: s.part5Size)
+                  else s.available5().filter { it.title == topic }.flatMap { it.questions }.map { it.id }
+                      .sortedBy { id -> s.coach.log.indexOfLast { it.id == id } }.take(3)
         if (ids.isEmpty()) return@update s.copy(part5Session = null)
         s.copy(part5Session = Part5Session(ids, startedAt = OffsetDateTime.now().toString()))
     }
@@ -260,8 +276,15 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         if (session.submittedAt != null) return@update s
         val questions = s.part5Items.flatMap { it.questions }.associateBy { it.id }
         val now = OffsetDateTime.now().toString()
-        val chosen = session.draft.filterKeys { it in questions && it !in s.answers }
+        val skills = s.available5().flatMap { p -> p.questions.map { it.id to p.title } }.toMap()
+        val valid = session.draft.filterKeys { it in skills }
+        val chosen = valid.filterKeys { it !in s.answers }
+        val logs = valid.map { (id, letter) ->
+            ResultLog(LocalDate.now().toString(), id, skills[id] ?: "綜合", questions.getValue(id).answer == letter,
+                      id in session.unsure, elapsedSec / valid.size)
+        }
         s.copy(
+            coach = s.coach.copy(log = s.coach.log + logs),
             answers = s.answers + chosen,
             pendingAttempts = s.pendingAttempts + chosen.map { (id, letter) ->
                 val q = questions.getValue(id)
@@ -295,7 +318,7 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
 
         fun unfinishedPacks(s: AppState) = s.packs.count { p -> p.questions.any { it.id !in s.answers } }
 
-        fun unansweredPart5(s: AppState) = s.part5Items.sumOf { p -> p.questions.count { it.id !in s.answers } }
+        fun unansweredPart5(s: AppState) = s.available5().sumOf { p -> p.questions.count { it.id !in s.answers } }
 
         fun prunePart5(items: List<Pack>, answers: Map<Int, String>, session: Part5Session?): List<Pack> {
             val inSession = session?.questionIds?.toSet() ?: emptySet()

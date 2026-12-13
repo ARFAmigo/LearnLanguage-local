@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from learnlang.enrich import _pos_group, _zh_chars
+from learnlang.enrich import _POS_GROUP, _pos_group, _zh_chars
 from learnlang.generator import (BLANK_STEM, PASSAGE_SYSTEM as SYSTEM_EN, SYSTEM, Generator, PackRejected, Plan,
                                  _CJK_RE, _explanation_ok, _norm_blank, _shuffle, zh)
 from learnlang.levels import shift
@@ -54,6 +54,29 @@ GRAMMAR_POINTS = {
               "completing)", None),
 }
 GRAMMAR_ORDER = ("preposition", "tense", "conjunction", "pronoun", "relative", "tense", "preposition", "conjunction")
+
+_SIMILAR = (
+    {"about", "regarding", "concerning"}, {"toward", "towards"},
+    {"although", "though", "even though"}, {"despite", "in spite of"},
+    {"because of", "due to", "owing to"}, {"provided that", "as long as"},
+)
+
+
+def _fits_slot(stem: str, group: str, correct: str, core: str) -> bool:
+    # Conservative cues only. "to" also occurs as a preposition (look forward to).
+    left = stem.partition(BLANK_STEM)[0].lower().rstrip()
+    if re.search(r"\b(?:can|could|may|might|must|shall|should|will|would|do|does|did)"
+                 r"(?: not)?$|\b(?:needs?|needed|wants?|wanted|plans?|planned|asked|required|able) to$", left):
+        return group == "v" and correct.lower() == core.lower()
+    if re.search(r"\b(?:a|an|the)$", left):
+        return group in {"n", "a"}
+    return True
+
+
+def _reason_matches(reason: str, word: str, choices: set[str]) -> bool:
+    mentioned = set(re.findall(r"[a-z]+", reason.lower())) & choices
+    return bool(_CJK_RE.search(reason)) and word.lower() in mentioned
+
 
 _REASON = "繁體中文（台灣）：為什麼這個選項錯，一句話。"
 
@@ -98,6 +121,9 @@ class Part5Generator(Generator):
 
     def generate_item(self, plan: Plan, kind: str, grammar_point: str = "preposition") -> dict:
         self._deadline = float("inf")
+        # Keep the reading generator's collocation fallback out of standalone form items.
+        if kind == "form" and len(self._forms(plan.core)) < 4:
+            kind = "vocab"
         if kind == "form":
             q = self._form_question(plan)
             core = plan.core
@@ -112,6 +138,36 @@ class Part5Generator(Generator):
             "genre": GENRE, "scene": plan.scene.zh, "title": KIND_LABELS[kind], "passage": "",
             "core_word": core, "review_words": [], "level": plan.level, "questions": [q],
         }
+
+    def _blind_ok(self, q: dict, context: str | None) -> bool:
+        # Catch a second sentence without splitting common titles or initials.
+        stem = re.sub(r"\b(?:Mr|Mrs|Ms|Dr|[A-Z])\.", "", q["stem"])
+        if re.search(r"[.!?]\s+[A-Z]", stem):
+            return False
+        if re.search(r"[*#]|_zh|_{5,}", stem):
+            return False
+        # In a clear base-form slot, do not let the model teach an incorrect tense rule.
+        left = stem.partition(BLANK_STEM)[0].lower().rstrip()
+        if re.search(r"\b(?:will|can|could|should|might|must|would|decided to|needs? to)$", left):
+            options = q["options"]
+            correct = options["ABCD".index(q["answer"])]["text"].lower()
+            # ECDICT may list a noun before the verb (e.g. implement).
+            entry = self.d.lookup(correct).lemma if correct.isalpha() else None
+            if entry and any(_POS_GROUP.get(s.pos) == "v" for s in entry.senses):
+                if (self.d.lemma_of(correct) or correct).lower() != correct:
+                    return False
+                forms = {w.lower() for w in self._forms(correct)}
+                if not all(o["text"].lower() in forms for o in options):
+                    if re.search(r"過去式|過去分詞|現在分詞", q.get("explanation_zh", "")):
+                        return False
+                else:
+                    reason = ("情態助動詞後接原形動詞" if not left.endswith(" to")
+                              else "這裡的 to 表示不定詞，後面接原形動詞")
+                    q["explanation_zh"] = f"{reason}，因此填入 {correct}。"
+                    for opt in options:
+                        if opt["text"].lower() != correct:
+                            opt["reason_zh"] = f"{opt['text']} 並非原形，這裡需要 {correct}。"
+        return super()._blind_ok(q, context)
 
     # ── vocabulary ──────────────────────────────────────────────────────────
 
@@ -141,6 +197,8 @@ class Part5Generator(Generator):
             if correct.lower() != core.lower() and (self.d.lemma_of(correct) or "").lower() != core.lower():
                 log.info("vocab answer %r is not %s", correct, core)
                 continue
+            if not _fits_slot(stem, group, correct, core):
+                continue
             proposed = [getattr(out, f"alt_{i}").strip() for i in range(1, 6)]
             wrong = self._vocab_distractors(core, correct, group, plan.level, proposed)
             if len(wrong) < 3:
@@ -149,12 +207,16 @@ class Part5Generator(Generator):
             try:
                 ex = self.llm.ask(VocabExplainOut, SYSTEM,
                                   f"Sentence: {stem}\nCorrect answer: {correct}\nWrong options:\n{listed}\n"
-                                  "Explain in Traditional Chinese.", temperature=0.3, seed=plan.seed + attempt)
+                                  "Explain in Traditional Chinese. Include the matching English word in each reason.",
+                                  temperature=0.3, seed=plan.seed + attempt)
             except OllamaError:
                 continue
             if not _explanation_ok(ex.explanation_zh):
                 continue
             reasons = [ex.reason_1_zh, ex.reason_2_zh, ex.reason_3_zh]
+            choices = {w.lower() for w in [correct, *wrong]}
+            if any(not _reason_matches(r, w, choices) for w, r in zip(wrong, reasons)):
+                continue
             options, answer = _shuffle(correct, [(w, "nuance", r) for w, r in zip(wrong, reasons)], self.rng)
             q = {"qtype": "form_cloze", "stem": stem, "options": options, "answer": answer,
                  "explanation_zh": zh(ex.explanation_zh),
@@ -225,6 +287,9 @@ class Part5Generator(Generator):
                 return None
             texts = [out.correct.strip()] + [t.strip() for t, _, _ in _wrong(out, "grammar")]
             if any(not t or _CJK_RE.search(t) for t in texts):
+                return None
+            choices = {t.lower() for t in texts}
+            if len(choices) != 4 or any(len(choices & group) > 1 for group in _SIMILAR):
                 return None
             if allowed is not None:
                 bad = [t for t in texts if t.lower() not in allowed]

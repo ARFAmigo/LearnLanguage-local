@@ -36,6 +36,25 @@ class Speaker(context: Context) {
         return true
     }
 
+    fun stop() {
+        pending = null
+        tts.stop()
+    }
+
+    fun listen(text: String, times: Int): Boolean {
+        if (!ready) return false
+        val offline = tts.voice?.takeIf { !it.isNetworkConnectionRequired }
+            ?: tts.voices?.firstOrNull { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+            ?: return false
+        if (tts.setVoice(offline) != TextToSpeech.SUCCESS) return false
+        stop()
+        repeat(times) { index ->
+            if (index > 0) tts.playSilentUtterance(1200, TextToSpeech.QUEUE_ADD, "gap")
+            if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, "phrase-$index") == TextToSpeech.ERROR) return false
+        }
+        return true
+    }
+
     private fun say(text: String) {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word")
     }

@@ -140,8 +140,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _part5Open = MutableStateFlow(false)
     val part5Open: StateFlow<Boolean> = _part5Open.asStateFlow()
 
-    fun openPart5() = viewModelScope.launch {
-        repo.startPart5()
+    fun coach(change: (dev.learnlang.app.data.Coach) -> dev.learnlang.app.data.Coach) =
+        viewModelScope.launch { repo.coach(change) }
+
+    fun unsure(id: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(unsure = if (id in it.unsure) it.unsure - id else it.unsure + id) }
+    }
+
+    fun report(id: Int, reason: String) = viewModelScope.launch {
+        repo.coach { it.copy(reports = it.reports + (id to reason)) }
+        sync()
+    }
+
+    fun topic(name: String) = viewModelScope.launch {
+        repo.startPart5(topic = name)
+        if (state.value.part5Session != null) _part5Open.value = true
+    }
+
+    fun openPart5() = practice(false, null)
+
+    fun practice(review: Boolean, count: Int?) = viewModelScope.launch {
+        repo.startPart5(review, count)
         if (state.value.part5Session != null) _part5Open.value = true
         else _notice.value = "手機上沒有 Part 5 題目了，同步後就會補上"
     }

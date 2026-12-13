@@ -15,10 +15,11 @@ from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime, BaseModel, Field
 
-from learnlang import db, repo, srs
+from learnlang import db, repo, srs, refill
 from learnlang import placement as placement_mod
 from learnlang import stock as stock_mod
 from learnlang.config import Settings, get_settings
@@ -159,6 +160,7 @@ class StockCapIn(BaseModel):
 
 
 class SyncIn(BaseModel):
+    reports: dict[int, str] = {}
     level: LevelIO | None = None
     stock_cap: StockCapIn | None = None
     part5_cap: StockCapIn | None = None
@@ -194,6 +196,10 @@ class BatchStatus(BaseModel):
 
 
 class SyncOut(BaseModel):
+    exercises: list[dict] = []
+    quality: dict[str, int] = {}
+    blocked: list[int] = []
+    blocked_reviews: list[int] = []
     server_time: str
     accepted_attempts: list[str]
     duplicate_attempts: list[str]
@@ -329,6 +335,14 @@ def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depend
     acked = []
 
     with conn:  # one transaction: an attempt and its schedule update land together or not at all
+        for qid, reason in body.reports.items():
+            row = conn.execute("""SELECT p.id FROM packs p JOIN questions q ON q.pack_id=p.id
+                                  WHERE q.id=? AND p.genre='part5'""", (qid,)).fetchone()
+            if row:
+                conn.execute("UPDATE questions SET status='flagged' WHERE id=?", (qid,))
+                conn.execute("UPDATE packs SET status='rejected' WHERE id=?", (row[0],))
+                conn.execute("INSERT OR IGNORE INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
+                             (f"report:{qid}", json.dumps(reason[:200]), server_time))
         for a in sorted(body.attempts, key=lambda a: a.answered_at):
             reason, correct, item_id = _grade(conn, a)
             if reason:
@@ -375,6 +389,12 @@ def sync(body: SyncIn, conn: Conn, d: Dict, settings: Annotated[Settings, Depend
                 acked.append(pack_id)
 
     return SyncOut(
+        exercises=refill.releases(conn, settings.default_profile),
+        quality=refill.quality(conn, settings.default_profile),
+        blocked_reviews=[r[0] for r in conn.execute("""SELECT DISTINCT r.id FROM review_items r
+            JOIN questions q ON q.target_item_id=r.id WHERE q.status!='active' AND q.stem=r.cloze""")],
+        blocked=[r[0] for r in conn.execute("""SELECT q.id FROM questions q JOIN packs p ON p.id=q.pack_id
+                                             WHERE p.genre='part5' AND q.status!='active'""")],
         server_time=server_time,
         accepted_attempts=accepted,
         duplicate_attempts=duplicate,
@@ -545,7 +565,7 @@ def _grade(conn: sqlite3.Connection, a: AttemptIn) -> tuple[str | None, bool, in
     if a.kind == "question":
         if a.question_id is None or a.chosen is None:
             return "question 作答需要 question_id 與 chosen", False, None
-        q = conn.execute("SELECT answer, version, target_item_id FROM questions WHERE id = ?",
+        q = conn.execute("SELECT answer, version, target_item_id FROM questions WHERE id = ? AND status='active'",
                          (a.question_id,)).fetchone()
         if q is None:
             return f"找不到題目 {a.question_id}", False, None
@@ -584,7 +604,8 @@ def _record_lookup(conn: sqlite3.Connection, d: Dictionary | None, lk: LookupIn,
 def _review_items(conn: sqlite3.Connection, since: str | None) -> list[ReviewItemOut]:
     rows = conn.execute(
         """SELECT r.*, w.lemma FROM review_items r JOIN words w ON w.id = r.word_id
-           WHERE r.updated_at >= ? ORDER BY r.due_at, r.id""",
+           WHERE r.updated_at >= ? AND NOT EXISTS (SELECT 1 FROM questions q
+               WHERE q.target_item_id=r.id AND q.status!='active' AND q.stem=r.cloze) ORDER BY r.due_at, r.id""",
         (since or "",),
     ).fetchall()
     return [ReviewItemOut(
@@ -593,3 +614,11 @@ def _review_items(conn: sqlite3.Connection, since: str | None) -> list[ReviewIte
         due_at=r["due_at"], interval_days=r["interval_days"], reps=r["reps"], lapses=r["lapses"],
         streak=r["streak"], familiar=bool(r["familiar"]), updated_at=r["updated_at"],
     ) for r in rows]
+
+@app.get("/audio/{ident}")
+def recording(ident: int, conn: Conn, settings: Annotated[Settings, Depends(get_settings)]):
+    key = f"release:{settings.default_profile}:{ident:08d}"
+    path = settings.db_path.parent / "audio" / f"{ident}.wav"
+    if not conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone() or not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="audio/wav")

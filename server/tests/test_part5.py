@@ -30,8 +30,9 @@ class FakeLLM:
                                 correct="approve", alt_1="oppose", alt_2="approval", alt_3="discuss",
                                 alt_4="ignore", alt_5="xqzv")
         if out is VocabExplainOut:
-            return VocabExplainOut(explanation_zh=EXPLAIN, reason_1_zh="意思不對", reason_2_zh="意思不對",
-                                   reason_3_zh="意思不對")
+            a, b, c = re.findall(r"^[123]\. (.+)$", user, re.MULTILINE)
+            return VocabExplainOut(explanation_zh=EXPLAIN, reason_1_zh=f"{a} 意思不對",
+                                   reason_2_zh=f"{b} 意思不對", reason_3_zh=f"{c} 意思不對")
         if out is GrammarOut:
             c, *wrong = self.grammar_options
             return GrammarOut(stem="Please submit the report ____ Friday.", verb="", correct=c,
@@ -94,3 +95,78 @@ def test_part5_stock_is_separate(tmp_path, d):
     assert stock.room(conn, "en-toeic", part5=True) == stock.DEFAULT_PART5_CAP - 1
     st = stock.stats(conn, "en-toeic")
     assert st["total"] == 0 and st["part5"]["unanswered"] == 1 and st["part5"]["by_kind"][0]["label"] == "文法"
+
+
+@pytest.mark.parametrize("stem,group,answer,core,expected", [
+    ("The update might ____ if untested.", "a", "dangerous", "dangerous", False),
+    ("They must not ____ it.", "v", "approved", "approve", False),
+    ("We need to ____ it.", "v", "approve", "approve", True),
+    ("We need to ____ it.", "a", "dangerous", "dangerous", False),
+    ("We look forward to ____.", "n", "delivery", "delivery", True),
+    ("Please read the ____.", "adv", "quickly", "quickly", False),
+    ("Please read the ____ report.", "a", "detailed", "detailed", True),
+])
+def test_vocab_slot(stem, group, answer, core, expected):
+    from learnlang.part5 import _fits_slot
+    assert _fits_slot(stem, group, answer, core) is expected
+
+
+def test_form_without_four_forms_switches_to_vocab(d, monkeypatch):
+    g = Part5Generator(FakeLLM("suite"), d, load_profile("en-toeic"), random.Random(1))
+    monkeypatch.setattr(g, "_vocab_question", lambda plan: {"core": plan.core})
+    item = g.generate_item(plan("suite"), "form")
+    assert item["title"] == "詞彙" and item["questions"] == [{"core": "suite"}]
+
+
+@pytest.mark.parametrize("point,options", [
+    ("preposition", ["regarding", "concerning", "on", "at"]),
+    ("conjunction", ["although", "though", "because", "if"]),
+])
+def test_similar_grammar_choices_rejected(d, point, options):
+    g = Part5Generator(FakeLLM(options[0], options), d, load_profile("en-toeic"), random.Random(1))
+    with pytest.raises(PackRejected):
+        g.generate_item(plan(), "grammar", point)
+
+
+def test_misaligned_reason():
+    from learnlang.part5 import _reason_matches
+    choices = {"components", "tomatoes", "breeds", "highs"}
+    assert not _reason_matches("意思不對", "tomatoes", choices)
+    assert not _reason_matches("breeds 指的是品種。", "tomatoes", choices)
+    assert _reason_matches("tomatoes 是番茄。", "tomatoes", choices)
+
+
+def test_second_sentence_rejected_before_blind_solve(d):
+    g = Part5Generator(FakeLLM("approve"), d, load_profile("en-toeic"), random.Random(1))
+    assert not g._blind_ok({"stem": "Please ____ it. We need it today."}, None)
+
+
+def test_review_gate(tmp_path, d):
+    from learnlang import batch
+    from scripts.review_candidates import resolve
+    conn = db.connect(tmp_path / "app.sqlite")
+    profile = load_profile("en-toeic")
+    item = Part5Generator(FakeLLM("by"), d, profile, random.Random(1)).generate_item(plan(), "grammar")
+    with conn:
+        batch.stage(conn, profile, "fake", item)
+    key, raw = conn.execute("SELECT key,value_json FROM settings WHERE key LIKE 'candidate:%'").fetchone()
+    assert stock.unanswered(conn, profile.id, True) == 0
+    with pytest.raises(ValueError):
+        resolve(conn, d, profile.id, key, raw+" ", True)
+    resolve(conn, d, profile.id, key, raw, True)
+    assert stock.unanswered(conn, profile.id, True) == 1
+    assert stock.room(conn, profile.id, True) == stock.DEFAULT_PART5_CAP-1
+
+
+def test_base_verb_explanation_cannot_teach_past_tense(d):
+    g = Part5Generator(FakeLLM("implement"), d, load_profile("en-toeic"), random.Random(1))
+    q = dict(stem="We decided to ____ the plan.", qtype="form_cloze", answer="A",
+             options=[dict(text=w) for w in ("implement","implements","implemented","implementing")],
+             explanation_zh="implement 是正確的過去式。")
+    assert g._blind_ok(q, None)
+    assert "原形" in q["explanation_zh"] and "過去式" not in q["explanation_zh"]
+    q["stem"] = "We decided to **____** the plan."
+    assert not g._blind_ok(q, None)
+    q.update(stem="We decided to ____ the plan.", explanation_zh="implement 是正確的過去式。")
+    q["options"][1]["text"] = "will implement"
+    assert not g._blind_ok(q, None)

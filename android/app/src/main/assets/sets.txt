@@ -1,0 +1,51 @@
+3|會議準備|Hi, Maya. Did you manage to book the large conference room for Friday's training session?~I tried, but the sales team needs it all day. I booked the library instead. It has enough seats for everyone.~Great. Does it have a projector? I'll need one to show the new safety video.~No, but there's a portable one in my office. You can borrow it.~Thanks. I'll pick it up before lunch and test it in the library.
+What are the speakers preparing for?|A training session|A book sale|A job interview|A product launch|A|第一句提到 Friday's training session，兩人正在安排培訓。
+Where will the event take place?|In the cafeteria|In the sales office|In the library|In the large conference room|C|原本的會議室已被占用，改訂圖書館。
+What will the man do before lunch?|Order more chairs|Collect a projector|Film a safety video|Call the sales team|B|最後一句的 pick it up 指去拿投影機。
+3|訂單處理|Hello, I'm calling about the desks you delivered to our new office this morning. We ordered eight, but only six arrived.~Let me check the shipment record. Two desks were damaged at the warehouse. We can send replacements on Tuesday.~Our new staff start on Monday. Could we get them any sooner?~I can arrange for you to collect two desks at our downtown branch tomorrow.~That works. I'll ask our driver to stop by after ten.
+What is the caller concerned about?|A billing error|A late payment|An incorrect address|An incomplete delivery|D|訂八張桌子只收到六張，缺了兩張。
+When will the new employees begin work?|Tomorrow morning|On Monday|On Tuesday|This afternoon|B|Our new staff start on Monday 指新人週一到職。
+What does the caller agree to do?|Cancel the order|Wait for a shipment|Send a driver to a branch|Repair two desks|C|對方提出到市中心分店自取，來電者同意派司機去。
+3|員工活動|Are you still taking registrations for the company bike ride on Saturday? I forgot to sign up online.~The online form closed yesterday, but there are a few places left. I can add your name to the list now.~Thanks. Should I bring anything besides my bike and helmet?~Bring a water bottle. We'll provide lunch at the park, and there's a place to refill your bottle there.~Perfect. I'll see you on Saturday.
+What event are the speakers discussing?|A charity dinner|A cycling trip|A swimming lesson|A park cleanup|B|bike ride 指騎自行車的活動。
+What does the woman offer to do?|Register the man|Lend a helmet|Repair a bicycle|Reopen a website|A|add your name to the list 表示代為登記。
+What will be provided at the park?|Bicycles|Helmets|Water bottles|Lunch|D|餐點由主辦方準備，水瓶要自備。
+4|館內廣播|Good afternoon, museum visitors. Today's guided tour of the photography exhibition will begin at three thirty, half an hour later than originally scheduled. Our guide is still on the way from the airport. If you have a ticket for the tour, please meet beside the information desk on the ground floor. While you wait, you're welcome to visit the sculpture garden free of charge. Just show your tour ticket at the garden entrance.
+Where is this announcement being made?|At a museum|At an airport|At a hotel|At a camera shop|A|開頭稱呼 museum visitors，廣播地點是博物館。
+What time was the tour originally scheduled to start?|At two thirty|At three|At three thirty|At four|B|改為三點半，比原定晚半小時，原定三點。
+How can visitors enter the garden for free?|Join a club|Sign a form|Buy a photograph|Show a tour ticket|D|最後一句要求在入口出示導覽票。
+4|電話留言|Hello, Mr. Chen. This is Julia from West Street Dental Clinic. I'm calling about your appointment next Wednesday. Doctor Lane will be attending a conference that morning, so we'd like to move your visit to two in the afternoon on the same day. If that time doesn't work for you, we also have an opening on Friday morning. Please call our reception desk by noon tomorrow to confirm which time you prefer.
+Who most likely is the listener?|A conference organizer|A dentist|A patient|A receptionist|C|診所打來更改聽者的看診時間，可推知聽者是病患。
+Why is a change needed?|A doctor will be away|The office is moving|A patient is late|A machine is broken|A|醫師週三上午要參加會議。
+What should the listener do by noon tomorrow?|Pay a fee|Visit the clinic|Send medical records|Call the reception desk|D|最後一句請病患在明天中午前回電確認。
+4|工作簡報|Before we open the store this morning, I'd like to explain a change to our return policy. Starting today, customers have thirty days instead of fourteen to return unused items. A receipt is still required. Please remove the old signs from the checkout counters and replace them with the blue ones in the staff room. If a customer asks about an item purchased before today, please refer the question to your shift supervisor.
+Who is the speaker addressing?|Online shoppers|Store employees|Delivery drivers|Product designers|B|開店前說明退貨規定並請大家換告示，對象是店員。
+What has changed?|The opening time|The receipt requirement|The return period|The location of the store|C|退貨期限從十四天延長為三十天。
+Where are the new signs?|In the staff room|At the entrance|In the warehouse|On the checkout counters|A|藍色新告示放在員工休息室，櫃台上的仍是舊版。
+6|辦公室搬遷|Dear colleagues,~Our department will move to the fifth floor next Monday. Please pack all personal items [1] Friday afternoon. Moving boxes are available at reception.~Each box must be [2] with your name and new desk number. This information will help the movers deliver your belongings to the correct location.~Please leave your computer on your desk. [3] They will reconnect the equipment in our new office over the weekend.~Thank you for your [4] during the move.
+[1]|by|until|while|between|A|pack 是要在期限前完成的動作，by Friday afternoon 表示最遲週五下午。
+[2]|label|labeling|labeled|labels|C|箱子是被貼標籤的物品，must be 後接過去分詞。
+[3]|The cafeteria will close at noon.|Our technicians will disconnect all computers on Friday evening.|The boxes come in two sizes.|The new desks are made of wood.|B|下句 They 需要指人，reconnect 也呼應技術人員先拆線的動作。
+[4]|cooperate|cooperative|cooperatively|cooperation|D|your 後面要接名詞，thank you for your cooperation 是感謝配合。
+6|課程通知|Thank you for registering for our weekend cooking workshop. The class was originally scheduled for May 8. [1], the instructor is unable to attend on that date. The workshop will now take place on May 15.~If you cannot attend on the new date, please contact us to [2] a full refund. All requests must reach us by May 10.~We will provide the ingredients and cooking equipment. [3] Please remember to bring [4] own apron, as we do not have any available for loan.
+[1]|Similarly|However|Therefore|For example|B|原定日期與講師無法出席形成轉折，用 However。
+[2]|requesting|requested|requests|request|D|to 在這裡表示目的，後面接原形動詞。
+[3]|The class has been canceled permanently.|Refunds are never issued.|There is one item you will need to supply yourself.|The instructor will be on vacation all summer.|C|前句列出主辦方提供的物品，後句指出要自備圍裙。
+[4]|your|yours|you|yourself|A|own apron 前要用所有格 your。
+6|服務公告|Starting next month, our library will stay open until nine on weekdays. The decision follows a survey in which many members asked for [1] hours.~To support the new schedule, we have hired two assistants. They will help visitors locate materials and answer questions [2] the evening.~Weekend hours will remain unchanged. [3] For a complete list of opening times, please [4] our website.
+[1]|extend|extended|extends|extensively|B|extended hours 是延長的開放時間，需要修飾 hours 的形容詞。
+[2]|while|since|during|between|C|the evening 是一段時間，during 後面接這個名詞片語。
+[3]|The library will no longer open on weekends.|The survey is available in three languages.|Construction will begin next year.|We will still close at five on Saturdays and Sundays.|D|still close at five 補充說明週末開放時間維持不變。
+[4]|visit|visits|visiting|visited|A|please 後面用原形動詞表示請求。
+7|單篇 · 會員信件|From: Harbor Fitness Club~Subject: Pool maintenance~~The indoor pool will be closed from June 3 through June 7 while we replace several filters. The gym and exercise studios will remain open as usual. During this period, members may use the pool at our Riverside branch at no extra charge. Please show your current membership card there. Swimming lessons originally scheduled for this period will be moved to the following week. Your instructor will contact you directly with a new date.
+Why was this email sent?|To announce a price increase|To explain a temporary closure|To introduce a swimming instructor|To promote a new branch|B|首句說明室內泳池因更換濾網暫停開放。
+What is required to swim at Riverside at no extra charge?|A lesson receipt|A guest pass|A current membership card|A reservation number|C|Please show your current membership card there 指要出示有效會員卡。
+What will instructors do?|Provide new lesson dates|Replace the filters|Collect extra fees|Lead gym classes|A|最後兩句說明課程順延，教練會聯絡學員告知新日期。
+7|雙篇 · 報價與回信|Catering menu — Green Table~Standard lunch: $12 per person~Premium lunch: $16 per person~Delivery: $20 per order. Delivery is free for orders of 25 lunches or more. Please place orders at least two working days in advance.~~Email from Rosa, Monday morning~Please deliver 20 standard lunches to our office on Thursday at noon. We originally expected 30 guests, but ten can no longer attend. Please send the invoice to our finance team rather than to me.
+Why did Rosa revise the quantity?|The menu changed|The price went up|The office moved|Fewer guests are coming|D|回信說原本三十人，有十人無法出席。
+How much will the order cost including delivery?|$240|$260|$320|$340|B|對照兩份文件，20 份標準餐共 240 元，未滿 25 份另加運費 20 元。
+Who should receive the bill?|The finance team|Rosa|The delivery driver|The guests|A|bill 對應回信中的 invoice，收件人是財務團隊。
+7|雙篇 · 交通異動|Hotel shuttle schedule~Departures for the airport: 8:00, 9:30, 11:00 and 12:30. All shuttles leave from the hotel lobby and take 40 minutes to reach the airport. Seats must be reserved at reception.~~Notice for Tuesday~Due to a street parade, the 9:30 shuttle is canceled on Tuesday. All other shuttles will operate as scheduled but will pick up passengers at the east entrance instead of the lobby. Travel time will not change.
+Where should passengers wait on Tuesday?|In the hotel lobby|At reception|At the east entrance|At the airport|C|公告以東側入口取代原本的大廳。
+A guest misses the 8:00 shuttle on Tuesday. When can the guest next reach the airport by shuttle?|10:10|11:00|12:30|11:40|D|九點半班次取消，下一班十一點出發，車程四十分鐘。
+What must guests do before riding?|Reserve a seat at reception|Buy a parade ticket|Contact the airport|Pay the driver|A|時刻表要求事先向櫃台預約座位，異動公告沒有取消這項要求。

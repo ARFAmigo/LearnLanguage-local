@@ -47,10 +47,13 @@ import dev.learnlang.app.data.Part5Session
 import dev.learnlang.app.data.Question
 import kotlinx.coroutines.delay
 
-private val Right = Color(0xFF2E7D32)
-private val Miss = Color(0xFFC62828)
+private val Right: Color @Composable get() = Ink.Review.color
+private val Miss: Color @Composable get() = Ink.Mistake.color
 
 class Part5Actions(
+    val unsure: (Int) -> Unit,
+    val report: (Int, String) -> Unit,
+    val excluded: Set<Int>,
     val choose: (questionId: Int, letter: String, elapsedSec: Int) -> Unit,
     val goto: (index: Int, elapsedSec: Int) -> Unit,
     val submit: (elapsedSec: Int) -> Unit,
@@ -64,7 +67,7 @@ class Part5Actions(
 fun Part5Screen(state: AppState, modifier: Modifier, actions: Part5Actions) {
     val session = state.part5Session ?: return
     val byId = state.part5Items.flatMap { it.questions }.associateBy { it.id }
-    val questions = session.questionIds.mapNotNull { byId[it] }
+    val questions = session.questionIds.filterNot { it in actions.excluded }.mapNotNull { byId[it] }
     val kinds = state.part5Items.flatMap { p -> p.questions.map { it.id to (p.title ?: "") } }.toMap()
     if (questions.isEmpty()) {
         Column(modifier.padding(24.dp)) {
@@ -130,9 +133,10 @@ private fun Part5Answering(session: Part5Session, questions: List<Question>, kin
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                kinds[q.id]?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = { actions.unsure(q.id) }) {
+                    Text(if (q.id in session.unsure) "★ 沒把握，交卷後加強" else "☆ 沒把握")
                 }
+
                 Text(q.stem.replace("____", "＿＿＿"), style = MaterialTheme.typography.titleMedium)
                 q.options.forEachIndexed { i, opt ->
                     val letter = ('A' + i).toString()
@@ -193,7 +197,7 @@ private fun Part5Result(session: Part5Session, questions: List<Question>, kinds:
                 Text("成績", style = MaterialTheme.typography.labelLarge)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("$right", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("  / ${questions.size} 題答對", style = MaterialTheme.typography.titleMedium,
+                    Text("  / ${answered.size} 題答對", style = MaterialTheme.typography.titleMedium,
                          modifier = Modifier.padding(bottom = 8.dp))
                 }
                 val skipped = questions.size - answered.size
@@ -215,7 +219,17 @@ private fun Part5Result(session: Part5Session, questions: List<Question>, kinds:
         }
 
         Text("詳解", style = MaterialTheme.typography.titleMedium)
-        questions.forEachIndexed { i, q -> ResultCard(i + 1, q, session.draft[q.id], kinds[q.id]) }
+        questions.forEachIndexed { i, q ->
+            ResultCard(i + 1, q, session.draft[q.id], kinds[q.id])
+            var flag by remember(q.id) { mutableStateOf(false) }
+            TextButton(onClick = { flag = true }) { Text("回報第 ${i+1} 題並停用") }
+            if (flag) AlertDialog(onDismissRequest = { flag = false }, title = { Text("哪裡有問題？") },
+                text = { Column {
+                    listOf("答案錯誤", "可能雙解", "英文不自然", "解析不符", "其他").forEach { reason ->
+                        TextButton(onClick = { flag = false; actions.report(q.id, reason) }) { Text(reason) }
+                    }
+                } }, confirmButton = { TextButton(onClick = { flag = false }) { Text("取消") } })
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { actions.close(false) }, modifier = Modifier.weight(1f)) { Text("完成") }
@@ -240,11 +254,12 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?) {
                 }
             }
             Text(q.stem.replace("____", "＿＿＿"), style = MaterialTheme.typography.bodyLarge)
+            var all by remember(q.id) { mutableStateOf(false) }
             q.options.forEachIndexed { i, opt ->
                 val letter = ('A' + i).toString()
                 val isAnswer = letter == q.answer
                 val mine = letter == chosen
-                Column {
+                if (all || mine || isAnswer) Column {
                     Row {
                         Text("($letter) ", fontWeight = FontWeight.Bold,
                              color = when { isAnswer -> Right; mine -> Miss; else -> Color.Unspecified })
@@ -259,10 +274,16 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?) {
                     }
                 }
             }
+            TextButton(onClick = { all = !all }) { Text(if (all) "收合其他選項" else "查看全部選項與原因") }
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
                        .padding(12.dp)) {
                 Text("解析", style = MaterialTheme.typography.labelMedium)
                 Text(q.explanationZh, style = MaterialTheme.typography.bodyMedium)
+            }
+            lessons.find { it.title == kind }?.let { unit ->
+                var show by remember(q.id) { mutableStateOf(false) }
+                TextButton(onClick = { show = !show }) { Text(if (show) "收合短課" else "讀懂${unit.title} ›") }
+                if (show) MiniLesson(unit)
             }
         }
     }

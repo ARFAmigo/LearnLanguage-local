@@ -56,7 +56,11 @@ def unanswered(conn: sqlite3.Connection, profile_id: str | None = None, part5: b
 def room(conn: sqlite3.Connection, profile_id: str, part5: bool = False) -> int | None:
     """How many more questions fit under the cap (None = no cap)."""
     cap = get_cap(conn, profile_id, part5)["cap"]
-    return None if cap == 0 else max(0, cap - unanswered(conn, profile_id, part5))
+    kind = "part5" if part5 else "reading"
+    pending = conn.execute("SELECT COUNT(*) FROM settings WHERE key GLOB ?",
+                           (f"candidate:{profile_id}:{kind}:*",)).fetchone()[0]
+    reserved = pending * (1 if part5 else 3)
+    return None if cap == 0 else max(0, cap - unanswered(conn, profile_id, part5) - reserved)
 
 
 def stats(conn: sqlite3.Connection, profile_id: str) -> dict:

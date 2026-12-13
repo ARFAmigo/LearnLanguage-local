@@ -122,9 +122,8 @@ private fun WordList(state: AppState, modifier: Modifier, actions: WordActions, 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("詞卡", style = MaterialTheme.typography.headlineSmall)
-            Text("你的單字本：讀短文時長按查的字、題目考過的字都會收進來，也可以直接查字典加入。" +
-                 "點開單字可以聽發音、看字典解釋，再沿著相關的字一路學下去。",
-                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("學習中 ${counts[Filter.Learning]}　·　已掌握 ${counts[Filter.Known]}",
+                style = MaterialTheme.typography.bodyMedium, color = Ink.Review.color)
         }
         item {
             OutlinedTextField(query, { query = it }, label = { Text("查字典（輸入英文單字）") }, singleLine = true,

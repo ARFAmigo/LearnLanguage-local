@@ -1,0 +1,15 @@
+When is the next staff meeting?|In the break room.|On Thursday morning.|The new manager.|B|When 問時間，星期四早上開會。
+Who ordered these office supplies?|At the front desk.|About twenty boxes.|The sales assistant did.|C|Who 問人物，是業務助理下的單。
+Where can I pick up my badge?|At the reception desk.|Three new badges.|It's blue and white.|A|Where 問領取地點，到接待櫃台拿。
+How often do you check the equipment?|For two hours.|Every Monday.|About ten machines.|B|How often 問頻率，每週一檢查。
+Would you like me to print the agenda?|Yes, five copies, please.|It started at noon.|In the main hall.|A|對方主動提議列印議程，請他印五份。
+Why was the flight delayed?|At gate twelve.|To Singapore.|Because of heavy fog.|C|Why 問原因，濃霧造成誤點。
+How much is the delivery fee?|Three business days.|Ten dollars per order.|By truck.|B|How much 問費用，每筆訂單十元。
+Could you help me move these chairs?|The talk was interesting.|There were fifty guests.|Sure, just give me a minute.|C|對方請你搬椅子，答應並請他稍等。
+Which floor is the accounting department on?|The sixth floor.|In September.|A financial report.|A|Which floor 問樓層，會計部在六樓。
+Has the package arrived yet?|It's a small box.|By credit card.|I'll check with the mailroom.|C|詢問包裹到了沒，回答會去收發室確認。
+How did you get to the airport?|I took the train.|At eight thirty.|For a conference.|A|How 問交通方式，回答搭火車。
+Would you prefer tea or coffee?|At a nearby cafe.|Tea with milk, please.|Two hours ago.|B|提供兩種飲料，回答要加牛奶的茶。
+The printer is out of paper.|I'll refill it now.|The report was excellent.|It's on page three.|A|紙用完了，回應要立刻補紙。
+When does your lease expire?|The rent is reasonable.|Near the station.|At the end of June.|C|When 問租約何時到期，回答六月底。
+Who will lead the training session?|In the afternoon.|Our new supervisor.|About an hour.|B|Who 問誰負責帶領訓練，答案是新主管。

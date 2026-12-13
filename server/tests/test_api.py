@@ -249,3 +249,9 @@ def test_part5_packs_are_fetched_separately(client):
     assert all(p["genre"] != "part5" for p in reading) and len(reading) == 3
     st = client.post("/sync", json={"part5_cap": {"cap": 500, "set_at": "2026-12-13T08:00:00+08:00"}}).json()["stock"]
     assert st["total"] == 9 and st["part5"]["cap"] == 500 and st["part5"]["unanswered"] == 1
+    qid = p5[0]["questions"][0]["id"]
+    for _ in range(2):
+        resp = client.post("/sync", json={"reports": {str(qid): "雙解"}}).json()
+        assert qid in resp["blocked"]
+        assert resp["stock"]["part5"]["unanswered"] == 0
+    assert not client.get("/packs", params={"kind":"part5", "restore": True}).json()
