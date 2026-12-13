@@ -1,0 +1,28 @@
+name: 需求單
+description: Owner 已經決定要做的事（通常由 AI 依照聊天的結論填寫）
+labels: ["需求"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: 要做什麼 }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: 為什麼 }
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes: { label: 怎樣算完成, description: 驗收標準，最好能實際測試 }
+    validations: { required: true }
+  - type: dropdown
+    id: priority
+    attributes: { label: 優先順序, options: [高, 中, 低] }
+    validations: { required: true }
+  - type: textarea
+    id: dont
+    attributes: { label: 不要做的事, description: 不能碰的檔案、超出範圍的部分。沒有的話填「無」 }
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes: { label: 討論來源, description: "例如：和 Claude 的聊天 2026-12-14，或 #3。沒有的話填「無」" }
+    validations: { required: true }

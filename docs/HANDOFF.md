@@ -1,6 +1,8 @@
 # 交接文件（2026-12-13 01:05）
 
-給接手的 AI：先讀這份，再讀 `README.md` 和 `docs/design.md`。
+> **規則以 [AGENTS.md](../AGENTS.md) 為準，目前進度看 [STATUS.md](STATUS.md)。** 這份保留各功能的細節和過去的紀錄。
+
+給接手的 AI：先讀 AGENTS.md，再讀這份、`README.md` 和 `docs/design.md`。
 
 ## 0. 使用者與溝通方式
 
