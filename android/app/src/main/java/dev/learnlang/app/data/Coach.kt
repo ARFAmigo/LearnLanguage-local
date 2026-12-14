@@ -77,6 +77,9 @@ fun AppState.available5() = part5Items.filter { p ->
     p.questions.none { it.id in coach.reports || it.id in coach.blocked }
 }
 
+/** Real Part 5 sentences have about 14-25 words; under 12 is a short drill sentence. */
+fun isShortStem(stem: String) = stem.replace("____", " x ").split(" ").count { it.isNotBlank() } < 12
+
 /** The weakest skill may fill at most this many questions of a set (about 40 %): 3→1, 5→2, 10→4. */
 fun weakQuota(count: Int) = maxOf(1, count * 2 / 5)
 
@@ -105,7 +108,9 @@ fun mixBySkill(ids: List<Int>, skillOf: (Int) -> String?, priority: (String?) ->
 
 fun AppState.practiceIds(review: Boolean, count: Int): List<Int> {
     val all = available5().flatMap { p -> p.questions.map { it.id to p.title } }.toMap()
-    val fresh = all.keys.filterNot { it in answers }
+    // early hand-written questions are much shorter than real Part 5 sentences: they come last (#14)
+    val short = available5().flatMap { it.questions }.filter { isShortStem(it.stem) }.map { it.id }.toSet()
+    val fresh = all.keys.filterNot { it in answers }.sortedBy { it in short }
     if (!review) {
         val weights = coach.testRates().associate { it.name to it.priority }
         val priority = { skill: String? -> weights[skill] ?: UNKNOWN_PRIORITY }
