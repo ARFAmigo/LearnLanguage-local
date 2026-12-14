@@ -21,6 +21,10 @@ class Api(private val baseUrl: String, private val token: String) {
     fun packs(limit: Int = 10, restore: Boolean = false, kind: String = "reading"): List<Pack> =
         AppJson.decodeFromString(request("GET", "/packs?limit=$limit&restore=$restore&kind=$kind"))
 
+    /** Translations and option meanings for Part 5 questions already on the phone (#11). */
+    fun part5Notes(ids: List<Int>): List<Part5Note> =
+        AppJson.decodeFromString(request("POST", "/part5/notes", "{\"ids\": ${ids.joinToString(",", "[", "]")}}"))
+
     fun sync(body: SyncRequest): SyncResponse =
         AppJson.decodeFromString(request("POST", "/sync", AppJson.encodeToString(body)))
 

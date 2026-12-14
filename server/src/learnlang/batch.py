@@ -81,12 +81,13 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
     need_part5 = _part5_room(conn, profile_id) > 0
     packs = MAX_PER_RUN if need_packs else 0
     unenriched = len(enrich.words_to_enrich(conn, 1))
+    untranslated = len(part5_mod.untranslated(conn, 1))
     night = in_night(now)
     memory_ok = free_pct is not None and free_pct >= MIN_FREE_PCT
 
     if force:
         return Decision(True, count if count is not None else 1, "手動強制執行")
-    if not need_packs and not need_part5 and not unenriched:
+    if not need_packs and not need_part5 and not unenriched and not untranslated:
         return Decision(False, 0, "題庫已達上限，關係字也補完了")
     if night:
         what = "補題到上限" if need_packs or need_part5 else "題庫已滿，只補關係字"
@@ -157,6 +158,7 @@ def stage(conn, profile, model, pack):
     conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)", (key, payload, db.now_iso()))
 
 
+TRANSLATE_PER_RUN = 300   # about 3 s each with the 7B model
 PART5_NO_CAP_PLANS = 400   # "no cap": plan this many a night; the time budget stops earlier anyway
 
 
@@ -177,6 +179,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
     produced, rejected, notes = 0, 0, []
     relations, enriched_words = 0, 0
     p5_made, p5_rejected = 0, 0
+    translated = 0
     t0 = time.monotonic()
     out_of_time = lambda: time.monotonic() - t0 > budget_s
     hit_limit = False
@@ -190,6 +193,18 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             enriched_words += 1
         if enriched_words:
             log.info("relations: %d words, %d new relations", enriched_words, relations)
+
+        # Chinese for questions made before translations existed (#11): at most a fifth of the night
+        tr_until = time.monotonic() + budget_s * 0.2
+        for kind, ref, q in part5_mod.untranslated(conn, TRANSLATE_PER_RUN):
+            if time.monotonic() > tr_until or out_of_time():
+                break
+            text = part5_mod.translate(llm, part5_mod.full_sentence(q))
+            with conn:
+                part5_mod.save_translation(conn, kind, ref, text)
+            translated += 1
+        if translated:
+            log.info("translations: %d", translated)
 
         # Part 5 next: fast single sentences; leave 40 % of the time for reading packs when they need filling
         p5_room = _part5_room(conn, profile.id)
@@ -242,7 +257,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         llm.unload()  # give the memory back right away
         summary = {"produced": produced, "rejected": rejected, "minutes": round((time.monotonic() - t0) / 60, 1),
                    "relations": relations, "enriched_words": enriched_words, "part5": p5_made,
-                   "part5_rejected": p5_rejected, "notes": notes}
+                   "part5_rejected": p5_rejected, "translated": translated, "notes": notes}
         with conn:
             conn.execute("UPDATE batch_runs SET finished_at = ?, produced = ?, rejected = ?, notes = ? WHERE id = ?",
                          (db.now_iso(), produced, rejected, json.dumps(summary, ensure_ascii=False), run_id))

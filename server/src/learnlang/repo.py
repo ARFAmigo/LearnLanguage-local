@@ -101,10 +101,11 @@ def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: 
         item_id = ensure_review_item(conn, d, lang, t, q.get("evidence"), edge_source) if t else None
         conn.execute(
             """INSERT INTO questions (pack_id, qtype, stem, options_json, answer, explanation_zh, evidence,
-                                      target_item_id, fingerprint, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                      target_item_id, fingerprint, created_at, stem_zh)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (pack_id, q["qtype"], q["stem"], json.dumps(q["options"], ensure_ascii=False), q["answer"],
-             q["explanation_zh"], q.get("evidence"), item_id, fingerprint(q["stem"], q["options"]), now),
+             q["explanation_zh"], q.get("evidence"), item_id, fingerprint(q["stem"], q["options"]), now,
+             q.get("stem_zh")),
         )
     return True
 
