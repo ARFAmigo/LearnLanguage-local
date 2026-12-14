@@ -147,7 +147,7 @@ private fun DoneCard(s: TodaySummary, openPractice: () -> Unit) {
             Text("今天做了 ${s.answered} 題" + (if (s.sentences > 0) "、中翻英 ${s.sentences} 句" else "") + "。",
                  style = MaterialTheme.typography.bodyMedium)
             if (s.firstTotal > 0) Text("第一次做的 ${s.firstTotal} 題裡，有把握答對 ${s.firstTry} 題" +
-                (if (s.fixed > 0) "；訂正了 ${s.fixed} 題以前的錯題" else "") + "。", style = MaterialTheme.typography.bodyMedium)
+                (if (s.fixed > 0) "；錯題重做答對 ${s.fixed} 題" else "") + "。", style = MaterialTheme.typography.bodyMedium)
             Text("能力看的是隔天換句子還答得對，不是今天做了多少。", style = MaterialTheme.typography.bodySmall,
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = openPractice) { Text("還想多練？到「練習」自由練習 ›") }
