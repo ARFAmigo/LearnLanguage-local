@@ -64,6 +64,7 @@ fun App(vm: AppViewModel = viewModel()) {
     var stockAudio by rememberSaveable { mutableStateOf(intArrayOf()) }
     var recommended by rememberSaveable { mutableStateOf<String?>(null) }
     var writing by rememberSaveable { mutableStateOf(false) }
+    var basicsWriting by rememberSaveable { mutableStateOf<String?>(null) }   // 打基礎 step 3 sentence (#23)
     var practicePage by rememberSaveable { mutableStateOf(PracticePage.Home) }
     var stockOpen by rememberSaveable { mutableStateOf(false) }
     var wordOpen by rememberSaveable { mutableStateOf<String?>(null) }   // a word card over any screen (#11)
@@ -134,6 +135,10 @@ fun App(vm: AppViewModel = viewModel()) {
                     choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
                     save = vm::savePart5Time, leave = vm::leavePart5, close = vm::closePart5,
                 ))
+            } else if (basicsWriting != null) {
+                WritingScreen(state, vm, modifier, taskId = basicsWriting, onSaved = { log ->
+                    vm.coach { it.copy(basics = it.basics + dev.learnlang.app.data.BasicsLog(log.day, 3, log.task)) }
+                }) { basicsWriting = null }
             } else if (writing) {
                 WritingScreen(state, vm, modifier) { writing = false }
             } else if (stockOpen) {
@@ -154,6 +159,7 @@ fun App(vm: AppViewModel = viewModel()) {
                 }
             } else when (tab) {
                 Tab.Today -> TodayScreen(state, modifier, vm, openWriting = { writing = true },
+                    openBasicsWriting = { basicsWriting = it },
                     openSkill = { recommended = it; tab = Tab.Practice; practicePage = PracticePage.Sets },
                     openPractice = { tab = Tab.Practice; practicePage = PracticePage.Home },
                     openProgress = { tab = Tab.Progress }, onGrade = vm::grade,

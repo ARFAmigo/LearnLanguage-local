@@ -33,6 +33,8 @@ data class Coach(
     val scores: List<ScoreRecord> = emptyList(), // official or practice-book results typed in
     val mocks: List<MockRecord> = emptyList(),   // in-app mock tests (raw counts)
     val reviewedDays: Set<String> = emptySet(),  // days the 回顧 step of today's tasks was done (#4)
+    val studyFocus: String = StudyFocus.TOEIC,             // today's focus: 多益 or 打基礎 (#23)
+    val basics: List<BasicsLog> = emptyList(),   // 打基礎 step records for the trial week (#23)
 ) {
     fun activeLog() = log.filter { it.id !in blocked && it.id !in reports }
     fun calendar(): List<LocalDate> = generateSequence(LocalDate.parse(start)) { it.plusDays(1) }

@@ -146,6 +146,7 @@ fun PlanScreen(c: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit
                         val done = elapsed.count { it.met }
                         val rows = elapsed.flatMap { it.rows }
                         StrengthPanel(c)
+                        BasicsTrialPanel(c, today)
                         WritingProgress(c, today, vm)
                         Panel {
                             Text("整期進度", style = MaterialTheme.typography.titleMedium)
@@ -353,5 +354,30 @@ private fun GoalSettings(c: Coach, vm: AppViewModel, today: LocalDate) {
             listening = ""; reading = ""; total = ""
         }) { Text("記錄今天的成績") }
         Text("App 裡的正確率不能換算成多益分數，所以這裡只用你輸入的成績。", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** 打基礎 trial week (#23): time per day, where the day stopped, and step 3's help level. */
+@Composable
+private fun BasicsTrialPanel(c: Coach, today: java.time.LocalDate) {
+    val days = remember(c, today) { c.basicsTrial(today) }
+    if (days.isEmpty() && c.studyFocus != StudyFocus.BASICS) return
+    val fresh = remember(c) { c.freshSentences() }
+    Panel {
+        Text("打基礎試用 · 最近 7 天", style = MaterialTheme.typography.titleMedium)
+        if (days.isEmpty()) Text("還沒有紀錄。做完今天的「聽一句」或「自己寫」就會出現。", style = MaterialTheme.typography.bodyMedium)
+        days.forEach { d ->
+            Row {
+                Text(d.day.drop(5) + "　" + d.topic, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text("${d.seconds / 60} 分 ${d.seconds % 60} 秒", fontWeight = FontWeight.Bold)
+            }
+            Text(listOfNotNull(
+                if (d.stuck.isEmpty()) "聽讀和造句都完成" else "停在：" + d.stuck.joinToString("、"),
+                d.help?.let { "造句：$it" },
+            ).joinToString("　·　"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(if (fresh.tried == 0) "新句第一次就寫對：累積中（隔兩天以上再寫同一個用法的新句，才算一次）"
+             else "新句第一次就寫對：${fresh.solo} / ${fresh.tried}（無提示、隔兩天以上的新句）",
+             style = MaterialTheme.typography.bodySmall)
     }
 }

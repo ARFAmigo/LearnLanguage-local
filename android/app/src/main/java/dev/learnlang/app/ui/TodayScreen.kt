@@ -1,5 +1,6 @@
 package dev.learnlang.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,7 @@ import java.time.LocalDate
  */
 @Composable
 fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
-                openWriting: () -> Unit, openSkill: (String) -> Unit, openPractice: () -> Unit, openProgress: () -> Unit,
+                openWriting: () -> Unit, openBasicsWriting: (String) -> Unit, openSkill: (String) -> Unit, openPractice: () -> Unit, openProgress: () -> Unit,
                 onGrade: (ReviewItem, Boolean) -> Unit, onOpenPlacement: () -> Unit, onOpenPart5: () -> Unit) {
     val c = state.coach
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -35,7 +36,9 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
     val known = state.words.filter { it.status == "known" }.map { it.id }.toSet()
     val due = state.reviewItems.filter { it.dueAt <= date && state.reviewedOn[it.id] != date && it.wordId !in known }
     val reviewedToday = state.reviewedOn.count { it.value == date }
-    val steps = remember(c, due.size, reviewedToday, date) { c.todaySteps(today, due.size, reviewedToday) }
+    val steps = remember(c, due.size, reviewedToday, date) { c.stepsFor(today, due.size, reviewedToday) }
+    val basics = c.studyFocus == StudyFocus.BASICS
+    val usage = remember(c, date) { c.basicsTasks(today) }
     val next = steps.next()
     val day = c.calendar().indexOf(c.paused?.let { LocalDate.parse(it) } ?: today)
     val running = day >= 0 && c.paused == null
@@ -43,6 +46,8 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
     val days = remember(c, state.reviewedOn, date) { c.activeDays(today, state.reviewedOn.values) }
     var wordsOpen by rememberSaveable { mutableStateOf(false) }
     var reviewOpen by rememberSaveable { mutableStateOf(false) }
+    var listenOpen by rememberSaveable { mutableStateOf(false) }
+    var focusMenu by remember { mutableStateOf(false) }
     var audio by rememberSaveable { mutableStateOf(intArrayOf()) }
     val extras = c.exercises.filter { it.part == 2 }
 
@@ -64,8 +69,9 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
     fun start(step: TodayStep) = when (step.kind) {
         StepKind.Words -> wordsOpen = true
         StepKind.Main -> startMain()
-        StepKind.Writing -> openWriting()
+        StepKind.Writing -> if (basics) openBasicsWriting(usage.second.id) else openWriting()
         StepKind.Review -> reviewOpen = true
+        StepKind.Listen -> listenOpen = true
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -75,14 +81,24 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
              colors = CardDefaults.cardColors(containerColor = Color(0xFF152F50), contentColor = Color.White)) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("目標 TOEIC ${c.target}", color = mint, style = MaterialTheme.typography.labelLarge,
-                         modifier = Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) {
+                        Text("今日重點：" + (if (basics) "打基礎" else "多益 ${c.target}") + " ▾", color = mint,
+                             style = MaterialTheme.typography.labelLarge,
+                             modifier = Modifier.clickable { focusMenu = true }.padding(vertical = 4.dp))
+                        DropdownMenu(expanded = focusMenu, onDismissRequest = { focusMenu = false }) {
+                            DropdownMenuItem(text = { Text("多益（目標 TOEIC ${c.target}）") }, onClick = {
+                                focusMenu = false; vm.coach { it.copy(studyFocus = StudyFocus.TOEIC) } })
+                            DropdownMenuItem(text = { Text("打基礎（每天練一個用法）") }, onClick = {
+                                focusMenu = false; vm.coach { it.copy(studyFocus = StudyFocus.BASICS) } })
+                        }
+                    }
                     Text("近 7 天練了 $days 天", color = mint, style = MaterialTheme.typography.labelLarge)
                 }
                 Text(when {
                     c.paused != null -> "計畫暫停中"
                     day < 0 -> "本期計畫已結束"
                     steps.allDone() -> "今天完成了，可以休息"
+                    basics -> "今天練「${usage.first.topic}」，3 步約 10 分鐘"
                     else -> "今天 3 步，約 ${if (light) 3 else c.minutes} 分鐘"
                 }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (running && !steps.allDone() && next != null) {
@@ -102,7 +118,7 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
                 ReviewCard(due.first(), state, onGrade)
             }
             if (steps.allDone()) DoneCard(c.todaySummary(today), openPractice)
-            TextButton(onClick = { vm.coach { it.copy(light = if (light) it.light - date else it.light + date) } }) {
+            if (!basics) TextButton(onClick = { vm.coach { it.copy(light = if (light) it.light - date else it.light + date) } }) {
                 Text(if (light) "恢復一般份量" else "今天只有 3 分鐘？改成 3 分鐘版")
             }
         }
@@ -110,6 +126,11 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
     }
 
     if (audio.isNotEmpty()) Listening(vm, extras, audio.toList()) { audio = intArrayOf() }
+    if (listenOpen) BasicsListenDialog(vm, usage.first,
+        onDone = { seconds, skipped ->
+            vm.coach { it.copy(basics = it.basics + BasicsLog(date, 2, usage.first.id, seconds, skipped)) }
+            listenOpen = false
+        }, onClose = { listenOpen = false })
     if (reviewOpen) ReviewDialog(state, today, onDone = {
         vm.coach { it.copy(reviewedDays = it.reviewedDays + date) }
         reviewOpen = false
@@ -123,6 +144,7 @@ private fun StepRow(number: Int, step: TodayStep, current: Boolean, onClick: () 
         StepKind.Main -> Ink.Grammar
         StepKind.Writing -> Ink.Reading
         StepKind.Review -> Ink.Mistake
+        StepKind.Listen -> Ink.Grammar
     }.color
     Card(onClick = onClick, enabled = !step.complete, modifier = Modifier.fillMaxWidth(),
          colors = CardDefaults.cardColors(containerColor = if (current) tone.copy(alpha = .10f) else MaterialTheme.colorScheme.surface)) {
