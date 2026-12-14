@@ -190,6 +190,7 @@ private fun WordRow(w: Word, actions: WordActions, onOpen: (String) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(w.lemma, style = MaterialTheme.typography.titleMedium)
                     w.level?.let { LevelBadge(it) }
+                    LocalToeic.current.tier(w.lemma)?.let { Text(it.mark) }
                     if (w.status == "known") Text("✓ 我會了", style = MaterialTheme.typography.labelSmall,
                                                   color = MaterialTheme.colorScheme.primary)
                 }
@@ -246,6 +247,7 @@ private fun WordDetail(lemma: String, state: AppState, modifier: Modifier, actio
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             phonetic?.takeIf { it.isNotBlank() }?.let { Text("/$it/", style = MaterialTheme.typography.bodyLarge) }
             level?.let { Text("難度 $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+            ToeicBadge(word)
         }
 
         when {
@@ -384,11 +386,14 @@ fun WordBrowser(start: String, state: AppState, actions: WordActions, onClose: (
 fun TappableText(text: String, onWord: (String) -> Unit, modifier: Modifier = Modifier,
                  style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
                  color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
-                 fontWeight: androidx.compose.ui.text.font.FontWeight? = null) {
+                 fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+                 toeicMarks: Boolean = false) {
+    val toeic = LocalToeic.current
     FlowRow(modifier) {
         text.split(" ").filter { it.isNotEmpty() }.forEach { token ->
             val word = tappableWord(token)
-            Text("$token ", style = style, color = color, fontWeight = fontWeight,
+            val mark = if (toeicMarks && word != null) toeic.tier(word)?.mark.orEmpty() else ""
+            Text("$token$mark ", style = style, color = color, fontWeight = fontWeight,
                  modifier = if (word != null) Modifier.clickable { onWord(word) } else Modifier)
         }
     }

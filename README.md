@@ -97,6 +97,13 @@ tail -f data/logs/batch.log                        # 看出題紀錄
 - App「今日」頁按「開始練習」：一次做幾題在「設定 → 每次練習題數」選（5／10／15／20／30）。作答時不顯示答案、可以前後切換修改，**交卷**後才看分數、每個選項錯在哪裡和解析。沒交卷就離開會保存進度；沒作答的題目不計分，之後會再出現。
 - 手機最多保留 60 題還沒做的 Part 5，做完同步時自動補。
 
+### 多益常考字標記（🔥／⭐）
+
+Part 5 解答頁、詞卡清單和單字頁會標出多益常考的字：🔥 常出現（TSL 排名 1–400）、⭐ 會出現（401–1250）。不在表上的字不標，多半是 meeting 這類一般常用字（TSL 刻意不收），或是少見字。
+
+- 字表：`android/app/src/main/assets/toeic_tsl.txt`，來自 [TOEIC Service List 1.2](https://newgeneralservicelist.com/toeic-service-list)（Browne & Culligan），授權為 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。這個檔案照同樣授權提供。
+- 自己的單字書：把字放進 `android/app/src/main/assets/toeic_book.txt`，一行一個 `單字 等級`（3 = 🔥、2 = ⭐、1 = 不標），重新建置後，書上的分級優先。這個檔案已經列在 `.gitignore`，不會進 repo。
+
 ### 分級（CEFR A1～C2）
 
 - 第一次使用時在 App 做 20 題單字分級測驗（題目全部來自 ECDICT，不經過 AI）。

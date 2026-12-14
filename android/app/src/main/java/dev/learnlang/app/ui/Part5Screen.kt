@@ -256,7 +256,7 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?, acti
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            TappableText(q.stem.replace("____", "＿＿＿"), actions.openWord)
+            TappableText(q.stem.replace("____", "＿＿＿"), actions.openWord, toeicMarks = true)
             when {
                 q.stemZh == null -> Text("🤖 中文翻譯準備中：Mac 夜間翻好後，同步就會出現",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -274,7 +274,8 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?, acti
                              color = when { isAnswer -> Right; mine -> Miss; else -> Color.Unspecified })
                         TappableText(opt.text, actions.openWord, style = MaterialTheme.typography.bodyMedium,
                              color = when { isAnswer -> Right; mine -> Miss; else -> Color.Unspecified },
-                             fontWeight = if (isAnswer || mine) FontWeight.Bold else FontWeight.Normal)
+                             fontWeight = if (isAnswer || mine) FontWeight.Bold else FontWeight.Normal,
+                             toeicMarks = true)
                         if (isAnswer) Text("  ✓ 正解", color = Right, style = MaterialTheme.typography.labelMedium)
                         if (mine && !isAnswer) Text("  你的答案", color = Miss, style = MaterialTheme.typography.labelMedium)
                     }
@@ -289,7 +290,7 @@ private fun ResultCard(n: Int, q: Question, chosen: String?, kind: String?, acti
                 }
             }
             TextButton(onClick = { all = !all }) { Text(if (all) "收合其他選項" else "查看全部選項與原因") }
-            Text("點英文單字可以看詞卡和關係字", style = MaterialTheme.typography.labelSmall,
+            Text("點英文單字可以看詞卡和關係字　$TOEIC_LEGEND", style = MaterialTheme.typography.labelSmall,
                  color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
                        .padding(12.dp)) {
