@@ -53,12 +53,12 @@ fun TodayScreen(state: AppState, modifier: Modifier, vm: AppViewModel,
         val ears = (listen - heard).coerceAtLeast(0)
         val left = main.target - main.done - ears
         val focus = c.focus(today, ears > 0)
-        val weak = c.weak()
         val set = focus?.takeIf { it.setBased && !light && (ears > 0 || state.part5Session?.submittedAt != null || state.part5Session == null) }
         when {
             set != null -> openSkill(set.skill)
             ears > 0 -> audio = c.audioOrder(extras.map { it.id } + tracks.indices, today).take(ears).toIntArray()
-            else -> vm.practice(weak.isNotEmpty(), minOf(left.coerceAtLeast(1), if (weak.isEmpty()) 10 else 3))
+            // a normal set: weak skills get a capped share, mixed with other types (#10)
+            else -> vm.practice(false, minOf(left.coerceAtLeast(1), 10))
         }
     }
     fun start(step: TodayStep) = when (step.kind) {
