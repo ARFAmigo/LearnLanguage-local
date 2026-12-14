@@ -298,3 +298,20 @@ def test_part5_notes_give_translation_and_option_meanings(client):
     assert notes == [{"id": q["id"], "stem_zh": "我們重視職場平等。", "meanings": q["meanings"]}]
     reading = client.get("/packs", params={"kind": "reading"}).json()[0]["questions"][0]
     assert reading["stem_zh"] is None and reading["meanings"] == []
+
+
+def test_batch_start_stop_and_status(client: TestClient, monkeypatch):
+    from learnlang import batch, control
+    kicked = []
+    monkeypatch.setattr(control, "kick", lambda: kicked.append(1) or True)
+    monkeypatch.setattr(batch, "free_memory_pct", lambda: 20)
+    r = client.post("/batch/start")
+    assert r.status_code == 409 and "記憶體" in r.json()["detail"] and not kicked   # Mac is busy
+    monkeypatch.setattr(batch, "free_memory_pct", lambda: 60)
+    r = client.post("/batch/start").json()
+    assert kicked and r["waiting"] and "開始出題" in r["note"]
+    s = client.get("/batch/status").json()
+    assert s["waiting"] and not s["running"] and s["made"] == 0
+    r = client.post("/batch/stop").json()
+    assert r["note"] == "目前沒有在出題" and not client.get("/batch/status").json()["waiting"]
+    assert client.get("/batch/status", headers={"Authorization": "Bearer wrong"}).status_code == 401

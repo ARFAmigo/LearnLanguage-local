@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+from pathlib import Path
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
@@ -20,6 +21,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AwareDatetime, BaseModel, Field
 
 from learnlang import db, repo, srs, refill
+from learnlang import batch as batch_mod
+from learnlang import control
 from learnlang import placement as placement_mod
 from learnlang import stock as stock_mod
 from learnlang import part5 as part5_mod
@@ -549,6 +552,42 @@ def request_packs(body: JobIn, conn: Conn, settings: Annotated[Settings, Depends
             (json.dumps(payload), db.now_iso()),
         ).lastrowid
     return {"job_id": job_id, "status": "pending", "note": "將在夜間批次處理"}
+
+
+# ── start / stop generation by hand (#18) ──────────────────────────────────
+
+
+def _lock(settings: Settings) -> Path:
+    return Path(settings.db_path).parent / "batch.lock"
+
+
+@app.get("/batch/status")
+def batch_status(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    return control.status(conn, _lock(settings))
+
+
+@app.post("/batch/start")
+def batch_start(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    """Starts generating now (the Mac's own clock decides how long: 4 hours at most, never past 06:30)."""
+    if control.is_running(_lock(settings)):
+        return {**control.status(conn, _lock(settings)), "note": "已經在出題了"}
+    free = batch_mod.free_memory_pct()
+    if free is not None and free < batch_mod.MIN_FREE_PCT:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"Mac 的記憶體只剩 {free}%（需要 {batch_mod.MIN_FREE_PCT}%），可能正在用 Android Studio 或其他大程式")
+    until = control.request_start(conn, datetime.now())
+    started = control.kick()
+    note = f"開始出題，最晚到 {until.strftime('%H:%M')}" if started else "已送出，Mac 會在 15 分鐘內開始"
+    return {**control.status(conn, _lock(settings)), "waiting": True, "note": note}
+
+
+@app.post("/batch/stop")
+def batch_stop(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    """Ends the run in progress after the item it is on. Tonight's 02:00 run still happens."""
+    control.request_stop(conn, datetime.now())
+    running = control.is_running(_lock(settings))
+    return {**control.status(conn, _lock(settings)),
+            "note": "做完目前這一題就停（約 1 分鐘）；今晚 02:00 照常出題" if running else "目前沒有在出題"}
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────

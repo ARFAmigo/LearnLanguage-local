@@ -3,6 +3,9 @@
 Usage:
     uv run python scripts/run_batch.py              # decide by itself (requests, memory, night time)
     uv run python scripts/run_batch.py --force -n 1 # generate one pack now
+
+The start and stop buttons (#18, learnlang.control) leave requests in the database; launchd is kicked
+so a start begins right away.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from learnlang import batch, db, refill
+from learnlang import batch, control, db, refill
 from learnlang.config import get_settings
 from learnlang.dictionary import Dictionary
 from learnlang.ollama import Ollama
@@ -47,6 +50,31 @@ def main() -> int:
     settings = get_settings()
     profile = load_profile(settings.default_profile)
     conn = db.connect(settings.db_path)
+
+    # started by hand: runs until the stop button, 4 hours, or 06:30, whichever comes first
+    until = control.take_manual(conn, datetime.now())
+    if until is not None:
+        llm = Ollama(settings.ollama_url, profile.model)
+        if not llm.available():
+            log.error("Ollama 沒有回應或沒有模型 %s，沒有開始", profile.model)
+            return 1
+        started = datetime.now()
+        log.info("開始：手動出題，最晚到 %s（按停止就停）", until.strftime("%m-%d %H:%M"))
+        control.mark_running(conn, until)
+        try:
+            summary = batch.run(conn, Dictionary(settings.dict_en_path), profile, llm, batch.MAX_PER_RUN,
+                                random.Random(args.seed), budget_s=(until - started).total_seconds(),
+                                finish_jobs=True, stop=lambda: control.stopped_since(conn, started))
+        finally:
+            control.mark_running(conn, None)
+        _log_summary(log, summary)
+        return 0
+
+    if batch.in_night(datetime.now()) and control.night_stopped(conn, datetime.now(), batch.NIGHT_START):
+        return 0  # stop was pressed during tonight's run: wait for the next night (stay quiet, runs every 15 min)
+
+    run_start = datetime.now()
+    stop = lambda: control.stopped_since(conn, run_start)
     decision = batch.decide(conn, datetime.now(), batch.free_memory_pct(), force=args.force, count=args.count,
                               profile_id=profile.id)
     night = batch.in_night(datetime.now())
@@ -54,9 +82,9 @@ def main() -> int:
         llm = Ollama(settings.ollama_url, profile.model, num_predict=500)
         if llm.available():
             end = time.monotonic() + min(1200, batch.budget_seconds(datetime.now()))
-            refill.refill(conn, profile, llm, random.Random(args.seed), lambda: time.monotonic() >= end)
+            refill.refill(conn, profile, llm, random.Random(args.seed), lambda: time.monotonic() >= end or stop())
             log.info("新題型審核統計 %s", refill.quality(conn, profile.id))
-            if not decision.run or not batch.in_night(datetime.now()):
+            if not decision.run or not batch.in_night(datetime.now()) or stop():
                 llm.unload()
                 return 0
     if not decision.run:
@@ -70,14 +98,23 @@ def main() -> int:
     now = datetime.now()
     budget = batch.budget_seconds(now)
     log.info("時間上限 %.0f 分鐘", budget / 60)
-    summary = batch.run(conn, Dictionary(settings.dict_en_path), profile, llm, decision.count,
-                        random.Random(args.seed), budget_s=budget, finish_jobs=batch.in_night(now) or args.force)
+    control.mark_running(conn, datetime.fromtimestamp(now.timestamp() + budget))
+    try:
+        summary = batch.run(conn, Dictionary(settings.dict_en_path), profile, llm, decision.count,
+                            random.Random(args.seed), budget_s=budget, finish_jobs=batch.in_night(now) or args.force,
+                            stop=stop)
+    finally:
+        control.mark_running(conn, None)
+    _log_summary(log, summary)
+    return 0
+
+
+def _log_summary(log: logging.Logger, summary: dict) -> None:
     log.info("完成待審草稿：Part 5 %d 題（退件 %d）、題包 %d 組（退件 %d）、%d 個字的 %d 個關係字、耗時 %.1f 分鐘",
              summary["part5"], summary["part5_rejected"], summary["produced"], summary["rejected"],
              summary["enriched_words"], summary["relations"], summary["minutes"])
     for note in summary["notes"]:
-        log.info("  退件原因 %s", note)
-    return 0
+        log.info("  %s", note)
 
 
 if __name__ == "__main__":

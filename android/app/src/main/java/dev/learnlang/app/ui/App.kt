@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,7 +137,9 @@ fun App(vm: AppViewModel = viewModel()) {
                 WritingScreen(state, vm, modifier) { writing = false }
             } else if (stockOpen) {
                 androidx.activity.compose.BackHandler { stockOpen = false }
-                StockScreen(state, modifier, vm::requestPacks, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
+                val batchNow by vm.batch.collectAsState()
+                val gen = GenerationActions(batchNow, vm::startBatch, vm::stopBatch, vm::refreshBatch)
+                StockScreen(state, modifier, gen, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
                     stockOpen = false
                     when (shelf.part) {
                         2 -> {

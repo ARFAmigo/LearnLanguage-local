@@ -88,6 +88,16 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         Api(s.serverUrl, s.token).requestPacks()
     }
 
+    suspend fun batch(action: String): MacBatch = withContext(Dispatchers.IO) {
+        val s = _state.value
+        val api = Api(s.serverUrl, s.token)
+        when (action) {
+            "start" -> api.batchStart()
+            "stop" -> api.batchStop()
+            else -> api.batchStatus()
+        }
+    }
+
     suspend fun setSyncInterval(hours: Int) = update { it.copy(syncIntervalHours = hours) }
 
     // ── sync ────────────────────────────────────────────────────────────────

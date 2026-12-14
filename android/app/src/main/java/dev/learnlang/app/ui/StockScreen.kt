@@ -25,7 +25,7 @@ private val mint = Color(0xFF78E4C7)
 private val lavender = Color(0xFFC4B4FF)
 
 @Composable
-fun StockScreen(state: AppState, modifier: Modifier, onRequestPacks: () -> Unit, onSetCap: (Int) -> Unit,
+fun StockScreen(state: AppState, modifier: Modifier, gen: GenerationActions, onSetCap: (Int) -> Unit,
                 onSetPart5Cap: (Int) -> Unit, launch: (Shelf) -> Unit) {
     val context = LocalContext.current
     val sets = remember { readSets(context.assets.open("sets.txt").bufferedReader().use { it.readLines() }) }
@@ -85,7 +85,7 @@ fun StockScreen(state: AppState, modifier: Modifier, onRequestPacks: () -> Unit,
                         }
                         Text("只計手機可離線使用的題目。綜合短文另列，重練不會重複計數。",style=MaterialTheme.typography.bodySmall)
                     }
-                    1 -> Production(state, onRequestPacks)
+                    1 -> Production(state, gen)
                     else -> Limits(state.stock, onSetCap, onSetPart5Cap)
                 }
             }
@@ -137,7 +137,7 @@ private fun Block(title: String, content: @Composable ColumnScope.()->Unit) {
 }
 
 @Composable
-private fun Production(state: AppState, request: () -> Unit) {
+private fun Production(state: AppState, gen: GenerationActions) {
     val q = state.coach.quality
     Block("審核進度") {
         if (q.isEmpty()) Text("同步後可查看 Mac 產生的題目。")
@@ -163,7 +163,7 @@ private fun Production(state: AppState, request: () -> Unit) {
             Text("Part ${it.part}　${it.title} · ${it.questions.size} 題",style=MaterialTheme.typography.bodyMedium)
         }
     }
-    Block("夜間批次") { GenerationCard(state, request) }
+    Block("出題") { GenerationCard(state, gen) }
     state.stock?.recentRuns?.takeIf { it.isNotEmpty() }?.let { runs ->
         Block("最近生成的草稿") {
             runs.forEach { r ->

@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import dev.learnlang.app.LearnApp
 import dev.learnlang.app.SyncScheduler
 import dev.learnlang.app.data.ApiException
+import dev.learnlang.app.data.MacBatch
+import dev.learnlang.app.data.describe
+import dev.learnlang.app.data.detail
 import dev.learnlang.app.data.AppState
 import dev.learnlang.app.data.answerLesson
 import dev.learnlang.app.data.DictEntry
@@ -124,6 +127,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setStockCap(cap: Int) = viewModelScope.launch {
         repo.setStockCap(cap)
         runCatching { repo.sync() }
+    }
+
+    // ── start / stop generation on the Mac (#18) ───────────────────────────
+    private val _batch = MutableStateFlow<MacBatch?>(null)
+    val batch: StateFlow<MacBatch?> = _batch.asStateFlow()
+
+    fun refreshBatch() = batchCall("status")
+    fun startBatch() = batchCall("start")
+    fun stopBatch() = batchCall("stop")
+
+    private fun batchCall(action: String) = viewModelScope.launch {
+        try {
+            val s = repo.batch(action)
+            _batch.value = s
+            if (action != "status") _notice.value = s.note ?: s.describe()
+        } catch (e: ApiException) {
+            if (action != "status") _notice.value = e.detail() ?: "Mac 回覆錯誤（${e.code}）"
+        } catch (e: Exception) {
+            _batch.value = null
+            if (action != "status") _notice.value = "連不到 Mac，請確認 Tailscale 已連線"
+        }
     }
 
     fun requestPacks() = viewModelScope.launch {
