@@ -274,3 +274,12 @@ def test_double_determiner():
     assert double_determiner("checking the ____ equipment every week.", "their")
     assert not double_determiner("checking ____ equipment every week.", "their")
     assert not double_determiner("checking the ____ equipment every week.", "new")
+
+
+def test_part5_no_cap_keeps_generating(tmp_path):
+    from learnlang import batch, db as dbmod
+    conn = dbmod.connect(tmp_path / "a.sqlite")
+    stock.set_cap(conn, "en-toeic", 0, "2026-12-14T00:00:00+00:00", part5=True)
+    assert stock.room(conn, "en-toeic", part5=True) is None
+    assert batch._part5_room(conn, "en-toeic") == batch.PART5_NO_CAP_PLANS
+    assert 0 in stock.PART5_CAP_CHOICES and 5000 in stock.CAP_CHOICES

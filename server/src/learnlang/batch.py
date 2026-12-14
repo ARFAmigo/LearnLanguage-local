@@ -78,7 +78,7 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
     jobs = pending_jobs(conn)
     room = stock.room(conn, profile_id)          # None = no cap
     need_packs = room is None or room >= 3      # a pack has 3 questions
-    need_part5 = (stock.room(conn, profile_id, part5=True) or 0) > 0
+    need_part5 = _part5_room(conn, profile_id) > 0
     packs = MAX_PER_RUN if need_packs else 0
     unenriched = len(enrich.words_to_enrich(conn, 1))
     night = in_night(now)
@@ -157,6 +157,15 @@ def stage(conn, profile, model, pack):
     conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)", (key, payload, db.now_iso()))
 
 
+PART5_NO_CAP_PLANS = 400   # "no cap": plan this many a night; the time budget stops earlier anyway
+
+
+def _part5_room(conn: sqlite3.Connection, profile_id: str) -> int:
+    """Part 5 questions to make tonight. stock.room() is None when there is no cap (not zero)."""
+    room = stock.room(conn, profile_id, part5=True)
+    return PART5_NO_CAP_PLANS if room is None else room
+
+
 def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, count: int,
         rng: random.Random | None = None, budget_s: float = DAY_BUDGET_S, finish_jobs: bool = True) -> dict:
     """Relations first (cheap), then packs until count or the time budget runs out.
@@ -183,7 +192,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             log.info("relations: %d words, %d new relations", enriched_words, relations)
 
         # Part 5 next: fast single sentences; leave 40 % of the time for reading packs when they need filling
-        p5_room = stock.room(conn, profile.id, part5=True) or 0
+        p5_room = _part5_room(conn, profile.id)
         if p5_room > 0:
             packs_need = count > 0 and (stock.room(conn, profile.id) is None or stock.room(conn, profile.id) >= 3)
             p5_until = t0 + budget_s * (0.6 if packs_need else 1.0)
@@ -194,7 +203,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
                                              part5_mod.looked_up(conn))
                 p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, p5.assign(cores))]
             for i, plan in enumerate(p5_plans):
-                if time.monotonic() > p5_until or (stock.room(conn, profile.id, part5=True) or 0) <= 0:
+                if time.monotonic() > p5_until or _part5_room(conn, profile.id) <= 0:
                     break
                 kind = part5_mod.kind_for(i)
                 t = time.monotonic()
