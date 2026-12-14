@@ -130,6 +130,18 @@ def echoes(stem: str, answer: str) -> bool:
     return answer.lower() in near
 
 
+_DETERMINERS = {"a", "an", "the", "my", "your", "his", "her", "its", "our", "their", "this", "that", "these",
+                "those", "some", "any", "each", "every"}
+_PRONOUNS = _DETERMINERS | {"i", "me", "you", "he", "him", "she", "it", "we", "us", "they", "them", "mine", "yours",
+                            "hers", "ours", "theirs", "himself", "herself", "itself", "themselves", "ourselves"}
+
+
+def double_determiner(stem: str, answer: str) -> bool:
+    """A determiner or pronoun answer right after another determiner ("the ____ equipment" → their)."""
+    before = re.findall(r"[a-z']+", stem.partition(BLANK_STEM)[0].lower())[-1:]
+    return answer.lower() in _PRONOUNS and bool(before) and before[0] in _DETERMINERS
+
+
 _VERB_SLOT = re.compile(r"\b(?:can|could|may|might|must|shall|should|will|would|do|does|did)(?: not)?$|"
                         r"\b(?:needs?|needed|wants?|wanted|plans?|planned|asked|required|able|essential|important|"
                         r"necessary|crucial|decided|agreed|helps?|try|tries|tried) to$")
@@ -224,6 +236,8 @@ class Part5Generator(Generator):
         answer = q["options"]["ABCD".index(q["answer"])]["text"] if "options" in q else ""
         if answer and echoes(q["stem"], answer):
             raise PackRejected(f"answer {answer!r} repeats the word next to the blank")
+        if answer and double_determiner(q["stem"], answer):
+            raise PackRejected(f"answer {answer!r} follows another determiner")
         return {
             "slug": f"p5-{date.today():%Y%m%d}-{uuid.uuid4().hex[:8]}",
             "genre": GENRE, "scene": plan.scene.zh, "title": KIND_LABELS[kind], "passage": "",
