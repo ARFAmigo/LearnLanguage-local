@@ -4,3 +4,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+
+# Private TOEIC word list from the Owner's own book (word level per line); never commit
+app/src/main/assets/toeic_book.txt

@@ -1,0 +1,1255 @@
+# TOEIC Service List 1.2 (TSL) by Browne, C. and Culligan, B.
+# https://newgeneralservicelist.com/toeic-service-list
+# Licensed under CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+# Changes: merged the frequency ranking with the word forms of the research list.
+# Format: rank<TAB>word<TAB>other forms, comma separated
+1	mister	misters,mr
+2	vacation	vacations,vacationed,vacationing,vacationings
+3	client	clients
+4	e-book	e-books,ebook,ebooks
+5	airport	airports
+6	memo	memos
+7	reservation	reservations
+8	logical	logicals
+9	fax	faxes,faxed,faxing,faxings
+10	o'clock	o'clocks,oclock,oclocks
+11	sincerely	
+12	sometime	sometimes
+13	supervisor	supervisors
+14	refund	refunds,refunded,refunding,refundings
+15	goods	
+16	workshop	workshops
+17	downtown	downtowner
+18	deadline	deadlines
+19	invoice	invoices,invoiced,invoicing,invoicings
+20	brochure	brochures
+21	noon	noons
+22	accountant	accountants
+23	clerk	clerks
+24	lobby	lobbies,lobbied,lobbying,lobbyings
+25	publish	publishes,published,publishing,publishings
+26	résumé	résumés,resumé,resumés
+27	enclose	encloses,enclosed,enclosing,enclosings
+28	applicant	applicants
+29	seminar	seminars
+30	technician	technicians
+31	cloth	cloths
+32	fare	fares,fared,faring,farings
+33	receipt	receipts,receipted,receipting,receiptings
+34	traveler	travelers,traveller,travellers
+35	caller	callers
+36	subway	subways
+37	luggage	luggages
+38	shipment	shipments
+39	infer	infers,inferred,inferring,inferrings
+40	waiter	waiters
+41	rental	rentals
+42	warranty	warranties
+43	cafeteria	cafeterias
+44	chef	chefs
+45	elevator	elevators
+46	reception	receptions
+47	correctly	
+48	lease	leases,leased,leasing,leasings
+49	bicycle	bicycles,bicycled,bicycling,bicyclings
+50	notify	notifies,notified,notifying,notifyings
+51	preview	previews,previewed,previewing,previewings
+52	attendant	attendants
+53	subscription	subscriptions
+54	convenient	convenienter,convenientest
+55	manual	manuals
+56	clue	clues,clued,cluing,cluings
+57	garage	garages,garaged,garaging,garagings
+58	obtain	obtains,obtained,obtaining,obtainings
+59	oval	ovals
+60	inventory	inventories
+61	outdoor	outdoors
+62	suitcase	suitcases
+63	destination	destinations
+64	occupation	occupations
+65	postpone	postpones,postponed,postponing,postponings
+66	contradict	contradicts,contradicted,contradicting,contradictings
+67	umbrella	umbrellas
+68	inference	inferences
+69	cellphone	cellphones
+70	compact	compacts,compacted,compacting,compacter
+71	merchandise	merchandises,merchandised,merchandising,merchandisings,merchandize,merchandizes,merchandized,merchandizing,merchandizings
+72	receptionist	receptionists
+73	dentist	dentists
+74	identification	identifications
+75	coupon	coupons
+76	depart	departs,departed,departing,departings
+77	reschedule	reschedules,rescheduled,rescheduling,reschedulings
+78	tactic	tactics
+79	renovation	renovations
+80	upgrade	upgrades,upgraded,upgrading,upgradings
+81	precede	precedes,preceded,preceding,precedings
+82	replacement	replacements
+83	dine	dines,dined,dining,dinings
+84	passport	passports
+85	coworker	coworkers
+86	upcoming	upcomings
+87	cabinet	cabinets
+88	appliance	appliances
+89	explanatory	
+90	instructor	instructors
+91	keyboard	keyboards,keyboarded,keyboarding,keyboardings
+92	media	
+93	supermarket	supermarkets
+94	valid	
+95	admission	admissions
+96	laptop	laptops
+97	underline	underlines,underlined,underlining,underlinings
+98	electrical	electricals
+99	airplane	airplanes,aeroplane,aeroplanes
+100	assignment	assignments
+101	exit	exits,exited,exiting,exitings
+102	attendee	attendees
+103	cruise	cruises,cruised,cruising,cruisings
+104	birthday	birthdays
+105	café	cafés,cafe,cafes
+106	comprehension	
+107	mall	malls
+108	medication	medications
+109	recycle	recycles,recycled,recycling,recyclings
+110	renew	renews,renewed,renewing,renewings
+111	tenant	tenants,tenanted,tenanting,tenantings
+112	sandwich	sandwiches,sandwiched,sandwiching,sandwichings
+113	departure	departures
+114	mini	
+115	fitness	fitnesses
+116	inconvenience	inconveniences,inconvenienced,inconveniencing,inconveniencings
+117	banquet	banquets,banquetted,banqueting,banquetings
+118	closet	closets,closeted,closetting,closettings
+119	unreal	unreals
+120	distractor	distractors,distracter,distracters
+121	expire	expires,expired,expiring,expirings
+122	folder	folders
+123	photocopy	photocopies,photocopied,photocopying,photocopyings
+124	renovate	renovates,renovated,renovating,renovatings
+125	sunny	sunnier,sunniest
+126	calendar	calendars
+127	donation	donations
+128	feedback	feedbacks
+129	shortly	
+130	snack	snacks,snacked,snacking,snackings
+131	warehouse	warehouses,warehoused,warehousing,warehousings
+132	copier	copiers
+133	provider	providers
+134	beverage	beverages
+135	hungry	hungrier,hungriest
+136	inspection	inspections
+137	recipient	recipients
+138	aisle	aisles
+139	inspect	inspects,inspected,inspecting,inspectings
+140	mechanic	mechanics
+141	merger	mergers
+142	soccer	soccers
+143	sweater	sweaters
+144	ingredient	ingredients
+145	rewrite	rewrites,rewrote,rewritten,rewrited,rewriting,rewrit
+146	itinerary	itineraries
+147	workplace	workplaces
+148	architect	architects,architected,architecting,architectings
+149	convenience	conveniences
+150	eligible	eligibles
+151	indoor	indoors
+152	baggage	baggages
+153	dial	dials,dialed,dialing,diall,dialls,dialled,dialling,diallings
+154	container	containers
+155	drawer	drawers
+156	lab	labs
+157	submission	submissions
+158	bulletin	bulletins
+159	certificate	certificates,certificated,certificating,certificatings
+160	gym	gyms
+161	highway	highways
+162	respondent	respondents
+163	jewelry	jewellery,jewelery
+164	overtime	
+165	battery	batteries
+166	donate	donates,donated,donating,donatings
+167	outstanding	outstandings
+168	skim	skims,skimmed,skimming,skimmings
+169	briefcase	briefcases
+170	dessert	desserts
+171	impact	impacts,impacted,impacting,impactings
+172	innovative	
+173	inquire	inquires,inquired,inquiring,inquirings
+174	overnight	overnights,overnighted,overnighting,overnightings
+175	venue	venues
+176	commuter	commuters
+177	logo	logos
+178	newsletter	newsletters
+179	advisor	advisors
+180	cartridge	cartridges
+181	cloudy	cloudier,cloudiest
+182	photographer	photographers
+183	shopper	shoppers
+184	tag	tags,tagged,tagging,taggings
+185	announcer	announcers
+186	aspect	aspects
+187	audit	audits,audited,auditing,auditings
+188	contractor	contractors
+189	download	downloads,downloaded,downloading,downloadings
+190	password	passwords
+191	prohibit	prohibits,prohibited,prohibiting,prohibitings
+192	stadium	stadiums
+193	terminal	terminals
+194	weekday	weekdays
+195	bonus	bonuses
+196	cart	carts,carted,carting,cartings
+197	delicious	
+198	ink	inks,inked,inking,inkings
+199	supervise	supervises,supervised,supervising,supervize,supervizes,supervized,supervizing,supervizings
+200	waitress	waitresses,waitressed,waitressing,waitressings
+201	cleaner	cleaners,cleanest
+202	developer	developers
+203	headquarter	headquarters,headquartered,headquartering,headquarterings
+204	shuttle	shuttles,shuttled,shuttling,shuttlings
+205	stationery	
+206	subscribe	subscribes,subscribed,subscribing,subscribings
+207	alike	
+208	flavor	flavors,flavored,flavoring,flavorings,flavour,flavoured,flavouring,flavours,flavourings
+209	picnic	picnics,picnicked,picnicking,picnickings
+210	recipe	recipes
+211	refreshment	refreshments
+212	administrative	
+213	authorize	authorizes,authorized,authorizing,authorise,authorises,authorised,authorising,authorisings
+214	commonly	
+215	distribution	distributions
+216	sofa	sofas
+217	accommodate	accommodates,accommodated,accommodating,accommodatings
+218	affordable	affordables
+219	annoy	annoys,annoyed,annoying,annoyings
+220	commute	commutes,commuted,commuting,commutings
+221	coordinate	coordinates,coordinated,coordinating,coordinatings
+222	paperwork	paperworks
+223	quit	quits,quitted,quitting,quited,quiting,quitings
+224	authority	authorities
+225	flu	
+226	captain	captains,captained,captaining,capt
+227	installation	installations
+228	trainer	trainers
+229	availability	availabilities
+230	bargain	bargains,bargained,bargaining,bargainings
+231	complimentary	
+232	hike	hikes,hiked,hiking,hikings
+233	midnight	midnights
+234	productivity	productivities
+235	rainy	rainier,rainiest
+236	relocate	relocates,relocated,relocating,relocatings
+237	trainee	trainees
+238	transaction	transactions
+239	unhappy	unhappier,unhappiest
+240	verify	verifies,verified,verifying,verifyings
+241	automobile	automobiles
+242	courier	couriers,couriered,couriering,courierings
+243	incomplete	
+244	questionnaire	questionnaires
+245	baseball	baseballs
+246	dock	docks,docked,docking,dockings
+247	lamp	lamps
+248	lately	
+249	machinery	machineries
+250	presenter	presenters
+251	seldom	
+252	signature	signatures
+253	worldwide	worldwides
+254	carrier	carriers
+255	designate	designates,designated,designating,designatings
+256	exclusive	exclusives
+257	grocery	groceries
+258	homework	homeworks
+259	memorandum	memorandums,memoranda
+260	photocopier	photocopiers
+261	suite	suites
+262	thorough	
+263	bookstore	bookstores
+264	cater	caters,catered,catering,caterings
+265	dental	dentals
+266	duration	durations
+267	lounge	lounges,lounged,lounging,loungings
+268	painter	painters
+269	patron	patrons
+270	prescription	prescriptions
+271	productive	
+272	salad	salads
+273	stack	stacks,stacked,stacking,stackings
+274	delegate	delegates,delegated,delegating,delegatings
+275	salesperson	salespersons
+276	calculator	calculators
+277	completion	completions
+278	defect	defects,defected,defecting,defectings
+279	garbage	garbages
+280	omit	omits,omited,omitting,omitted
+281	spite	
+282	bathroom	bathrooms
+283	cab	cabs,cabbed,cabbing,cabbings
+284	correspondence	correspondences
+285	ladder	ladders,laddered,laddering,ladderings
+286	photography	photographies
+287	sculpture	sculptures,sculptured,sculpturing,sculpturings
+288	anniversary	anniversaries
+289	buffet	buffets,buffetted,buffetting,buffettings,buffeted,buffeting,buffetings
+290	defective	
+291	ice cream	ice-cream,ice-creams
+292	leak	leaks,leaked,leaking,leakings
+293	occupancy	occupancies
+294	proficiency	proficiencies
+295	renewal	renewals
+296	urgent	urgentest
+297	annually	
+298	basketball	basketballs
+299	delete	deletes,deleted,deleting,deletings
+300	illogical	illogicals
+301	pet	pets,petted,petting,pettings
+302	textbook	textbooks
+303	accurately	
+304	cabin	cabins
+305	conductor	conductors
+306	inspector	inspectors
+307	intern	interns,interned,interning,internings
+308	semester	semesters
+309	confirmation	confirmations
+310	congratulation	congratulations
+311	expertise	expertises
+312	graph	graphs,graphed,graphing,graphings
+313	taker	takers
+314	utility	utilities
+315	voucher	vouchers
+316	banker	bankers
+317	behalf	
+318	minimize	minimizes,minimized,minimizing,minimise,minimises,minimised,minimising,minimisings
+319	optional	optionals
+320	paycheck	paychecks
+321	polite	politer,politest
+322	protective	
+323	seller	sellers
+324	sidewalk	sidewalks
+325	sightsee	sightsees,sightseeing,sightsaw,sightseen,sightseeings
+326	soup	soups,souped,souping,soupings
+327	transit	transits,transited,transiting,transitings
+328	wallet	wallets
+329	cashier	cashiers,cashiered,cashiering,cashierings
+330	casual	casualer,casualest,casuals
+331	drill	drills,drilled,drilling,drillings
+332	fountain	fountains,fountained,fountaining,fountainings
+333	juice	juices,juiced,juiceing,juiceings
+334	lane	lanes
+335	popularity	
+336	poster	posters
+337	promptly	
+338	retailer	retailers
+339	vacancy	vacancies
+340	bench	benches,benched,benching,benchings
+341	cumulative	
+342	directory	directories
+343	disposal	disposals
+344	housekeeper	housekeepers
+345	internship	internships
+346	knowledgeable	knowledgeables
+347	organizer	organizers,organiser,organisers
+348	overdue	
+349	prediction	predictions
+350	subscriber	subscribers
+351	booklet	booklets
+352	conditioner	conditioners
+353	enroll	enrolls,enrolled,enrolling,enrol,enrols
+354	frustrate	frustrates,frustrated,frustrating,frustratings
+355	garment	garments
+356	orientation	orientations
+357	outlet	outlets
+358	packet	packets
+359	plumber	plumbers
+360	specification	specifications
+361	auto	autos
+362	decorate	decorates,decorated,decorating,decoratings
+363	deduction	deductions
+364	definite	
+365	economical	economicals
+366	efficiently	
+367	flyer	flyers
+368	franchise	franchises,franchised,franchising,franchisings
+369	generous	
+370	interrupt	interrupts,interrupted,interrupting,interruptings
+371	oven	ovens
+372	pant	pants,panted,panting,pantings
+373	profitable	profitables
+374	refrigerator	refrigerators
+375	reimburse	reimburses,reimbursed,reimbursing,reimbursings
+376	showroom	showrooms
+377	vegetarian	vegetarians
+378	administrator	administrators
+379	broker	brokers,brokered,brokering,brokerings
+380	cancellation	cancellations
+381	confidential	confidentials
+382	jet	jets,jetted,jetting,jettings
+383	realistic	realistics
+384	thoroughly	
+385	trash	trashes,trashed,trashing,trashings
+386	usage	usages
+387	windy	windier,windiest
+388	automate	automates,automated,automating,automatings
+389	ferry	ferries,ferried,ferrying,ferryings
+390	finalize	finalizes,finalized,finalizing,finalise,finalises,finalised,finalising,finalisings
+391	incur	incurs,incurred,incurring,incurrings
+392	instruct	instructs,instructed,instructing,instructings
+393	loyal	loyals
+394	luncheon	luncheons
+395	microphone	microphones
+396	overview	overviews,overviewed,overviewing,overviewings
+397	projector	projectors
+398	shortage	shortages
+399	spacious	
+400	accomplishment	accomplishments
+401	accustom	accustoms,accustomed,accustoming,accustomings
+402	clinic	clinics
+403	desktop	desktops
+404	jog	jogs,jogged,jogging,joggings
+405	leisure	leisures
+406	nap	naps,napped,napping,nappings
+407	reinforce	reinforces,reinforced,reinforcing,reinforcings
+408	sender	senders
+409	vacuum	vacuums,vacuumed,vacuuming,vacuumings
+410	wireless	wirelesses
+411	yearly	
+412	appreciation	appreciations
+413	cargo	cargoes,cargos
+414	cooperate	cooperates,cooperated,cooperating,cooperatings
+415	distract	distracts,distracted,distracting,distractings
+416	dividend	dividends
+417	exemption	exemptions
+418	furnish	furnishes,furnished,furnishing,furnishings
+419	hourly	
+420	laundry	laundries
+421	mandatory	
+422	mechanical	mechanicals
+423	pharmacy	pharmacies
+424	promotional	promotionals
+425	quarterly	
+426	residential	residentials
+427	scholarship	scholarships
+428	seeker	seekers
+429	temporarily	
+430	towel	towels,towelled,towelling,towellings
+431	unattended	
+432	accessible	accessibles
+433	afterward	afterwards
+434	apology	apologies
+435	assemble	assembles,assembled,assembling,assemblings
+436	automatic	automatics
+437	boardroom	boardrooms
+438	carpenter	carpenters,carpentered,carpentering,carpenterings
+439	caterer	caterers
+440	classify	classifies,classified,classifying,classifyings
+441	consultation	consultations
+442	durable	durables
+443	glove	gloves,gloved
+444	hardware	
+445	malfunction	malfunctions,malfunctioned,malfunctioning,malfunctionings
+446	outdated	outdates,outdating,outdatings
+447	patience	patiences
+448	postcard	postcards
+449	prospective	
+450	revision	revisions
+451	strictly	
+452	tomato	tomatoes
+453	tray	trays
+454	vendor	vendors
+455	withdrawal	withdrawals
+456	anytime	
+457	badge	badges,badged,badging,badgings
+458	brake	brakes,braked,braking,brakings
+459	calculation	calculations
+460	coordinator	coordinators
+461	costly	costlier,costliest
+462	equip	equips,equipped,equipping,equippings
+463	excursion	excursions
+464	graphic	
+465	inexperience	inexperienced
+466	lengthy	lengthier,lengthiest
+467	librarian	librarians
+468	meantime	
+469	merge	merges,merged,merging,mergings
+470	performer	performers
+471	pharmacist	pharmacists
+472	pizza	pizzas
+473	resignation	resignations
+474	reviewer	reviewers
+475	terminate	terminates,terminated,terminating,terminatings
+476	translation	translations
+477	unfamiliar	unfamiliars
+478	actress	actresses
+479	adjacent	adjacents
+480	alternate	alternates,alternated,alternating,alternatings
+481	congratulate	congratulates,congratulated,congratulating,congratulatings
+482	escort	escorts,escorted,escorting,escortings
+483	inexpensive	
+484	mask	masks,masked,masking,maskings
+485	purchaser	purchasers
+486	purse	purses,pursed,pursing,pursings
+487	realtor	realtors
+488	rearrange	rearranges,rearranged,rearranging,rearrangings
+489	reopen	reopens,reopened,reopening,reopenings
+490	soap	soaps,soaped,soaping,soapings
+491	spokesperson	spokespersons,spokespeople
+492	superior	superiors
+493	airfare	airfares
+494	bake	bakes,baked,baking,bakings
+495	businessperson	businesspersons,businesspeople
+496	considerably	
+497	faulty	
+498	hobby	hobbies
+499	informal	informals
+500	kilometer	kilometers,kilometres,kilometre
+501	lawn	lawns
+502	microscope	microscopes
+503	mislead	misleads,misled,misleading,misleadings
+504	misplace	misplaces,misplaced,misplacing,misplacings
+505	newsstand	newsstands
+506	overhead	overheads
+507	portfolio	portfolios
+508	rack	racks,racked,racking,rackings
+509	remodel	remodels,remodeled,remodeling,remodelled,remodelling,remodellings
+510	statistics	
+511	tunnel	tunnels,tunneled,tunneling,tunnelings,tunnelled,tunnelling,tunnellings
+512	unlimited	
+513	vitamin	vitamins
+514	zoo	zoos
+515	alert	alerts,alerted,alerting,alertings
+516	auditorium	auditoriums
+517	celebrity	celebrities
+518	deduct	deducts,deducted,deducting,deductings
+519	disruption	disruptions
+520	electrician	electricians
+521	enthusiastic	enthusiastics
+522	graduation	graduations
+523	icy	icier
+524	irregular	irregulars
+525	login	logins
+526	managerial	managerials
+527	mineral	minerals
+528	motorcycle	motorcycles
+529	necessity	necessities
+530	planner	planners
+531	programmer	programmers,programer,programers
+532	proofread	proofreads,proofreaded,proofreading,proofreadings
+533	recruiter	recruiters
+534	remainder	remainders,remaindered,remaindering,remainderings
+535	statue	statues
+536	steadily	
+537	stockholder	stockholders
+538	vacant	vacants
+539	accessory	accessories
+540	assembly	assemblies
+541	basket	baskets
+542	certification	certifications
+543	closure	closures
+544	dislike	dislikes,disliked,disliking,dislikings
+545	downstairs	
+546	expiration	
+547	headache	headaches
+548	jam	jams,jammed,jamming,jammings
+549	nail	nails,nailed,nailing,nailings
+550	optimistic	optimistics
+551	pedestrian	pedestrians
+552	projection	projections
+553	sleeve	sleeves,sleeved,sleeving,sleevings
+554	suburb	suburbs
+555	takeover	takeovers
+556	unsure	
+557	upstairs	
+558	verbal	verbals
+559	visa	visas
+560	wildlife	wildlifes
+561	workforce	workforces
+562	absent	absents,absented,absenting,absentings
+563	accumulate	accumulates,accumulated,accumulating,accumulatings
+564	appraisal	appraisals
+565	apprentice	apprentices,apprenticed,apprenticing,apprenticings
+566	businessman	businessmen
+567	ceiling	ceilings,ceilinged
+568	colorful	colourful
+569	compensate	compensates,compensated,compensating,compensatings
+570	costume	costumes,costumed,costuming,costumings
+571	editorial	editorials
+572	effectiveness	
+573	facilitate	facilitates,facilitated,facilitating,facilitatings
+574	firefighter	firefighters
+575	gasoline	gasolines
+576	inappropriate	
+577	internet	internets
+578	landlord	landlords
+579	layout	layouts
+580	lunchtime	lunchtimes
+581	payroll	payrolls
+582	pharmaceutical	pharmaceuticals
+583	plausible	plausibles
+584	premium	premiums
+585	safely	
+586	simplify	simplifies,simplified,simplifying,simplifyings
+587	specialty	specialties
+588	tech	techs
+589	unexpected	unexpecting,unexpectings
+590	unspecified	
+591	adhere	adheres,adhered,adhering,adhereing,adhereings
+592	bankrupt	bankrupts,bankrupted,bankrupting,bankruptings
+593	caution	cautions,cautioned,cautioning,cautionings
+594	clip	clips,clipped,clipping,clippings
+595	comply	complies,complied,complying,complyings
+596	diner	diners
+597	duplicate	duplicates,duplicated,duplicating,duplicatings
+598	eager	
+599	economist	economists
+600	embassy	embassies
+601	fasten	fastens,fastened,fastening,fastenings
+602	harmful	
+603	informative	
+604	institute	institutes,instituted,instituting,institutings
+605	kit	kits,kitted,kiting,kitings
+606	locally	
+607	mentor	mentors,mentored,mentoring,mentorings
+608	nominate	nominates,nominated,nominating,nominatings
+609	opt	opts,opted,opting,optings
+610	parade	parades,paraded,parading,paradings
+611	physician	physicians
+612	polish	polishes,polished,polishing,polishings
+613	postage	postages
+614	recreational	recreationals
+615	rehearse	rehearses,rehearsed,rehearsing,rehearsings
+616	removal	removals
+617	satisfactory	
+618	seasonal	seasonals
+619	separately	
+620	turnover	turnovers
+621	unnecessary	
+622	accordingly	
+623	apple	apples
+624	applicable	applicables
+625	auction	auctions,auctioned,auctioning,auctionings
+626	balcony	balconies
+627	basement	basements
+628	beforehand	
+629	culinary	
+630	documentary	documentaries
+631	downturn	downturns
+632	earthquake	earthquakes
+633	elegant	
+634	excessive	
+635	generic	generics
+636	jazz	jazzes,jazzed,jazzing,jazzings
+637	lifetime	lifetimes
+638	massage	massages,massaged,massaging,massagings
+639	maximize	maximizes,maximized,maximizing,maximise,maximises,maximised,maximising,maximisings
+640	mild	milder,mildest
+641	ongoing	ongoings
+642	periodically	
+643	pie	pies
+644	plug	plugs,plugged,plugging,pluggings
+645	recruitment	recruitments
+646	referee	referees,refereed,refereeing,refereeings
+647	referral	referrals
+648	renown	renowned
+649	runner	runners
+650	sock	socks,socked,socking,sockings
+651	spam	spams,spammed,spamming,spammings
+652	surf	surfs,surfed,surfing,surfings
+653	timetable	timetables,timetabled,timetabling,timetablings
+654	vase	vases
+655	aboard	
+656	advancement	advancements
+657	advertiser	advertisers
+658	alternatively	
+659	amuse	amuses,amused,amusing,amusings
+660	attorney	attorneys
+661	authorization	authorizations,authorisation,authorisations
+662	campus	campuses
+663	candy	candies,candied,candying,candyings
+664	certify	certifies,certified,certifying,certifyings
+665	checkout	checkouts
+666	chemistry	chemistries
+667	circulation	circulations
+668	concierge	concierges
+669	consent	consents,consented,consenting,consentings
+670	consistently	
+671	cookie	cookies
+672	deck	decks,decked,decking,deckings
+673	descriptive	
+674	detach	detaches,detached,detaching,detachings
+675	documentation	documentations
+676	entrepreneur	entrepreneurs
+677	exceptional	exceptionals
+678	familiarize	familiarizes,familiarized,familiarizing,familiarise,familiarises,familiarised,familiarising,familiarisings
+679	hotline	hotlines
+680	intonation	intonations
+681	invention	inventions
+682	irritate	irritates,irritated,irritating,irritatings
+683	locker	lockers
+684	overlook	overlooks,overlooked,overlooking,overlookings
+685	patent	patents,patented,patenting,patentings
+686	payable	payables
+687	preliminary	preliminaries
+688	salesman	salesmen
+689	sauna	saunas
+690	smoothly	
+691	sunshine	
+692	tow	tows,towed,towing,towings
+693	translator	translators
+694	tuition	tuitions
+695	unavailable	unavailables
+696	violation	violations
+697	webpage	webpages,web-page,web-pages
+698	acceptance	acceptances
+699	allocate	allocates,allocated,allocating,allocatings
+700	ambitious	
+701	appendix	appendices,appendixes
+702	booth	booths
+703	clarify	clarifies,clarified,clarifying,clarifyings
+704	classmate	classmates
+705	compile	compiles,compiled,compiling,compilings
+706	correction	corrections
+707	customize	customizes,customized,customizing,customise,customises,customised,customising,customisings
+708	dedication	dedications
+709	diagnose	diagnoses,diagnosed,diagnosing,diagnosings
+710	discontinue	discontinues,discontinued,discontinuing,discontinuings
+711	dishwasher	dishwashers
+712	drought	droughts
+713	economize	economizes,economized,economizing,economise,economises,economised,economising,economisings
+714	entrée	entrées,entree,entrees
+715	firework	fireworks
+716	freight	freights,freighted,freighting,freightings
+717	fry	fries,fried,frying,fryings
+718	gallon	gallons
+719	gardener	gardeners
+720	ideally	
+721	inclusive	
+722	insufficient	
+723	introductory	
+724	junk	junks,junked,junking,junkings
+725	ma'am	ma'ams
+726	mileage	mileages
+727	noisy	noisier,noisiest
+728	pan	pans,panned,panning,pannings
+729	parcel	parcels,parceled,parceling,parcelings,parcelled,parcelling,parcellings
+730	pasta	pastas
+731	periodical	periodicals
+732	pill	pills,pilled,pilling,pillings
+733	portable	portables
+734	punctual	punctuals
+735	recreation	recreations
+736	relieve	relieves,relieved,relieving,relievings
+737	reminder	reminders
+738	rumor	rumors,rumored,rumoring,rumour,rumours,rumoured,rumouring,rumourings
+739	scarf	scarves,scarfs
+740	seaside	seasides
+741	shorten	shortens,shortened,shortening,shortenings
+742	specially	
+743	spill	spills,spilled,spilling,spilt,spillings
+744	spouse	spouses
+745	subtract	subtracts,subtracted,subtracting,subtractings
+746	tablet	tablets
+747	ton	tons
+748	vend	vends,vended,vending,vendings
+749	yoga	yogas
+750	accent	accents,accented,accenting,accentings
+751	advisory	advisories
+752	asleep	
+753	authentic	authentics
+754	bakery	bakeries
+755	carton	cartons
+756	compartment	compartments,compartmented
+757	compatible	compatibles
+758	consumption	consumptions
+759	conveniently	
+760	cosmetic	cosmetics
+761	courtesy	courtesies
+762	creativity	
+763	disagreement	disagreements
+764	disappointment	disappointments
+765	dissatisfy	dissatisfied,dissatisfies,dissatisfying,dissatisfyings
+766	enjoyable	enjoyables
+767	faculty	faculties
+768	favorable	favourable
+769	foreman	foremen,foremans
+770	forum	forums,fora
+771	founder	founders,foundered,foundering,founderings
+772	fundraise	fundraises,fundraised,fundraising,fundraisings
+773	graphics	graphicses
+774	handy	handier,handiest
+775	hazardous	
+776	healthcare	
+777	humidity	humidities
+778	influential	influentials
+779	nationwide	nationwides
+780	pad	pads,padded,padding,paddings
+781	paraphrase	paraphrases,paraphrased,paraphrasing,paraphrasings
+782	placement	placements
+783	postal	postals
+784	publicity	publicities
+785	renter	renters
+786	repairperson	
+787	repeatedly	
+788	restroom	restrooms
+789	silently	
+790	spa	spas
+791	spreadsheet	spreadsheets
+792	stapler	staplers
+793	streamline	streamlines,streamlined,streamlining,streamlinings
+794	substantially	
+795	teller	tellers
+796	tidy	tidies,tidied,tidyed,tidying,tidier,tidiest
+797	toll	tolls,tolled,tolling,tollings
+798	toner	toners
+799	urgently	
+800	walkway	walkways
+801	absorb	absorbs,absorbed,absorbing,absorbings
+802	administer	administers,administered,administering,administerings
+803	ample	ampler
+804	antique	antiques,antiqued,antiquing,antiquings
+805	bean	beans
+806	browse	browses,browsed,browsing,browsings
+807	bye	
+808	careless	
+809	collector	collectors
+810	conform	conforms,conformed,conforming,conformings
+811	congestion	congestions
+812	contradiction	contradictions
+813	contrary	contraries
+814	diploma	diplomas
+815	distributor	distributors
+816	dive	dives,diving,dived
+817	energetic	energetics
+818	environmentally	
+819	escalator	escalators
+820	exotic	exotics
+821	fabric	fabrics
+822	generalization	generalizations,generalisation,generalisations
+823	guidance	guidances
+824	gum	gums,gummed,gumming,gummings
+825	hesitant	
+826	indicator	indicators
+827	individually	
+828	junior	juniors
+829	lifestyle	lifestyles
+830	likewise	
+831	morale	morales
+832	orchestra	orchestras
+833	organizational	organisational
+834	outlook	outlooks
+835	physics	
+836	pole	poles,poled,poling,polings
+837	puzzle	puzzles,puzzled,puzzling,puzzlings
+838	reflexive	reflexives
+839	snowy	snowiest
+840	steak	steaks
+841	sticker	stickers
+842	telecommunication	telecommunications
+843	timely	
+844	uncomfortable	uncomfortables
+845	amenity	amenities
+846	approximate	approximates,approximated,approximating,approximatings
+847	await	awaits,awaited,awaiting,awaitings
+848	barbecue	barbecues,barbecued,barbecuing,barbecuings,barbeque,barbeques,barbequed,barbequing,barbequings,bbq
+849	beginner	beginners
+850	biology	biologies
+851	blanket	blankets,blanketed,blanketing,blanketings
+852	chairperson	chairpersons
+853	charitable	charitables
+854	checkup	checkups
+855	cooler	coolers
+856	crane	cranes,craned,craning,cranings
+857	dealership	dealerships
+858	dependable	dependables
+859	disconnect	disconnects,disconnected,disconnecting,disconnectings
+860	dispose	disposes,disposed,disposing,disposings
+861	disrupt	disrupts,disrupted,disrupting,disruptings
+862	dynamic	dynamics
+863	enthusiastically	
+864	freelance	freelances,freelanced,freelancing,freelancings
+865	grill	grills,grilled,grilling,grille,grilles
+866	habitual	habituals
+867	internationally	
+868	invaluable	invaluables
+869	messenger	messengers
+870	paperback	paperbacks
+871	rebate	rebates,rebated,rebating,rebatings
+872	recur	recurs,recurred,recurring,recurrings
+873	reproduce	reproduces,reproduced,reproducing,reproducings
+874	spray	sprays,sprayed,spraying,sprayings
+875	staple	staples,stapled,stapling,staplings
+876	strategic	
+877	stripe	stripes,striped,striping,stripings
+878	teen	teens
+879	tempt	tempts,tempted,tempting,temptings
+880	timer	timers
+881	unload	unloads,unloaded,unloading,unloadings
+882	unusually	
+883	vacate	vacates,vacated,vacating,vacatings
+884	whale	whales,whaling,whalings
+885	wisely	
+886	amateur	amateurs
+887	ambassador	ambassadors
+888	anew	
+889	architectural	architecturals
+890	attain	attains,attained,attaining,attainings
+891	balloon	balloons,ballooned,ballooning,balloonings
+892	blueprint	blueprints
+893	bug	bugs,bugged,bugging,buggings
+894	cautious	
+895	circuit	circuits,circuited,circuiting,circuitings
+896	clap	claps,clapped,clapping,clappings
+897	commerce	commerces
+898	convey	conveys,conveyed,conveying,conveyings
+899	cord	cords,corded,cording,cordings
+900	counselor	counselors,counsellor,counsellors
+901	debit	debits,debited,debiting,debitings
+902	delicate	
+903	dependence	dependences
+904	distraction	distractions
+905	downsize	downsizes,downsized,downsizing,downsizings
+906	elephant	elephants
+907	enthusiasm	enthusiasms
+908	enthusiast	enthusiasts
+909	evident	evidents
+910	flexibility	flexibilities
+911	flextime	
+912	fortunately	
+913	freighter	freighters
+914	generator	generators
+915	hallway	hallways
+916	hamburger	hamburgers
+917	hazard	hazards,hazarded,hazarding,hazardings
+918	homeowner	homeowners
+919	imperative	imperatives
+920	inflate	inflates,inflated,inflating,inflatings
+921	insert	inserts,inserted,inserting,insertings
+922	lecturer	lecturers
+923	meaningful	
+924	memorize	memorizes,memorized,memorizing,memorise,memorises,memorised,memorising,memorisings
+925	merchant	merchants
+926	modification	modifications
+927	occupant	occupants
+928	overcharge	overcharges,overcharged,overcharging,overchargings
+929	oversee	oversees,oversaw,overseen,overseeing,overseeings
+930	petition	petitions,petitioned,petitioning,petitionings
+931	pillow	pillows,pillowed,pillowing,pillowings
+932	popcorn	
+933	pottery	potteries
+934	professionally	
+935	publicize	publicizes,publicized,publicizing,publicise,publicises,publicised,publicising,publicisings
+936	ray	rays,rayed,raying,rayings
+937	redecorate	redecorates,redecorated,redecorating,redecoratings
+938	refinery	refineries
+939	refresh	refreshes,refreshed,refreshing,refreshings
+940	refundable	refundables
+941	reimbursement	reimbursements
+942	reliability	reliabilities
+943	reluctant	
+944	sewer	sewers
+945	skate	skates,skated,skating,skatings
+946	skateboard	skateboards,skateboarded,skateboarding,skateboardings
+947	sleepy	sleepier
+948	tailor	tailors,tailored,tailoring,tailorings
+949	termination	terminations
+950	theft	thefts
+951	thunderstorm	thunderstorms
+952	transmission	transmissions
+953	transmit	transmits,transmitted,transmitting,transmittings
+954	unused	
+955	waive	waives,waived,waiving,waivings
+956	yen	yens
+957	activate	activates,activated,activating,activatings
+958	additionally	
+959	affirmative	affirmatives
+960	baker	bakers
+961	brainstorm	brainstorms,brainstormed,brainstorming,brainstormings
+962	cage	cages,caged,caging,cagings
+963	cinema	cinemas
+964	collaboration	collaborations
+965	condominium	condominiums
+966	consecutive	
+967	cordless	
+968	deluxe	
+969	desirable	desirables
+970	discrepancy	discrepancies
+971	dispatch	dispatches,dispatched,dispatching,despatch,despatches,despatched,despatching,despatchings
+972	drawback	drawbacks
+973	dull	dulls,dulled,dulling,duller,dullest
+974	economically	
+975	evenly	
+976	excellence	excellences
+977	exclusively	
+978	farewell	farewells
+979	fatigue	fatigues,fatigued,fatiguing,fatiguings
+980	fiscal	fiscals
+981	fleet	fleets,fleeted,fleeting,fleetings,fleeter,fleetest
+982	flour	flours,floured,flouring,flourings
+983	fog	fogs,fogged,fogging,foggings
+984	formally	
+985	gram	grams
+986	handbook	handbooks
+987	headphone	headphones
+988	heater	heaters
+989	helmet	helmets,helmeted,helmeting,helmetings
+990	hiker	hikers
+991	homeless	
+992	lighter	lighters
+993	loudly	
+994	loyalty	loyalties
+995	microwave	microwaves,microwaved,microwaving,microwavings
+996	misidentify	misidentifies,misidentified,misidentifying,misidentifyings
+997	neat	neater,neatest
+998	nomination	nominations
+999	officially	
+1000	outfit	outfits,outfitted,outfitting,outfittings
+1001	pastry	pastries
+1002	personalize	personalizes,personalized,personalizing,personalise,personalises,personalised,personalising,personalisings
+1003	poorly	
+1004	prestigious	
+1005	purser	pursers
+1006	reassure	reassures,reassured,reassuring,reassurings
+1007	resume	resumes,resumed,resuming,resumings
+1008	reunion	reunions
+1009	revolutionize	revolutionizes,revolutionized,revolutionizing,revolutionise,revolutionises,revolutionised,revolutionising,revolutionisings
+1010	seafood	seafoods
+1011	signify	signifies,signified,signifying,signifyings
+1012	slot	slots,slotted,slotting,slottings
+1013	steer	steers,steered,steering,steerings
+1014	sue	sues,sued,suing,sueing,sueings
+1015	superb	
+1016	traditionally	
+1017	tremendous	
+1018	underway	underways
+1019	unpleasant	
+1020	violin	violins
+1021	ward	wards,warded,warding,wardings
+1022	worthwhile	
+1023	adapter	adapters
+1024	advisable	advisables
+1025	archive	archives,archived,archiving,archivings
+1026	artistic	artistics
+1027	assurance	assurances
+1028	athletic	athletics
+1029	attire	attires,attired,attiring,attirings
+1030	auditor	auditors
+1031	bankruptcy	bankruptcies
+1032	bulk	bulks,bulked,bulking,bulkings
+1033	butter	butters,buttered,buttering,butterings
+1034	centimeter	centimeters,centimetre,centimetres
+1035	circulate	circulates,circulated,circulating,circulatings
+1036	comb	combs,combed,combing,combings
+1037	comfortably	
+1038	compliance	compliances
+1039	contraction	contractions
+1040	cookbook	cookbooks
+1041	cushion	cushions,cushioned,cushioning,cushionings
+1042	dose	doses,dosed,dosing,dosings
+1043	drum	drums,drummed,drumming,drummings
+1044	embed	embeds,embedded,embedding,embeddings
+1045	evacuate	evacuates,evacuated,evacuating,evacuatings
+1046	expedite	expedited
+1047	extinguisher	extinguishers
+1048	familiarity	familiarities
+1049	flaw	flaws,flawed
+1050	fluctuate	fluctuates,fluctuated,fluctuating,fluctuatings
+1051	fluent	
+1052	honestly	
+1053	housekeep	housekeeps,housekept,housekeeping,housekeepings
+1054	hurricane	hurricanes
+1055	hygiene	
+1056	integral	integrals
+1057	interactive	
+1058	interfere	interferes,interfered,interfering,interferings
+1059	kilogram	kilograms
+1060	layoff	layoffs
+1061	lightweight	lightweights
+1062	merit	merits,merited,meriting,meritings
+1063	necklace	necklaces,necklaced,necklacing,necklacings
+1064	needy	needier,neediest
+1065	overpay	overpaid,overpaying,overpays
+1066	pamphlet	pamphlets
+1067	partial	partials
+1068	penalize	penalizes,penalized,penalizing,penalise,penalises,penalised,penalising,penalisings
+1069	pollute	pollutes,polluted,polluting,pollutings
+1070	prescribe	prescribes,prescribed,prescribing,prescribings
+1071	probable	probables
+1072	prominent	
+1073	rainfall	rainfalls
+1074	relocation	relocations
+1075	residence	residences
+1076	retrieve	retrieves,retrieved,retrieving,retrievings
+1077	rider	riders
+1078	rubber	rubbers
+1079	rug	rugs
+1080	salespeople	
+1081	sharply	
+1082	similarity	similarities
+1083	someday	somedays
+1084	spectator	spectators
+1085	stereo	stereos
+1086	storeroom	storerooms
+1087	subsidize	subsidizes,subsidized,subsidizing,subsidise,subsidises,subsidised,subsidising,subsidisings
+1088	suspicious	
+1089	tasty	tastier,tastiest
+1090	terrific	terrifics
+1091	underground	
+1092	unpaid	
+1093	volleyball	volleyballs
+1094	wheelchair	wheelchairs
+1095	whoever	whoevers
+1096	wool	wools
+1097	wrinkle	wrinkles,wrinkled,wrinkling,wrinklings
+1098	accuracy	accuracies
+1099	anyhow	
+1100	appetizer	appetizers
+1101	arc	arcs,arced,arcing,arcings
+1102	audition	auditions,auditioned,auditioning,auditionings
+1103	backpack	backpacks,backpacked,backpacking,backpackings
+1104	ballroom	ballrooms
+1105	beneficial	beneficials
+1106	biography	biographies
+1107	bound	bounds,bounded,bounding,boundings
+1108	broom	brooms
+1109	cheeseburger	cheeseburgers
+1110	chilly	chillier,chilliest
+1111	circus	circuses
+1112	compliment	compliments,complimented,complimenting,complimentings
+1113	consignment	consignments
+1114	continental	continentals
+1115	copyright	copyrights,copyrighted,copyrighting,copyrightings
+1116	countryside	countrysides
+1117	demolish	demolishes,demolished,demolishing,demolishings
+1118	departmental	departmentals
+1119	desperate	
+1120	devastate	devastates,devastated,devastating,devastatings
+1121	diagnostic	diagnostics
+1122	diagram	diagrams,diagrammed,diagramming,diagrammings
+1123	diamond	diamonds
+1124	disable	disables,disabled,disabling,disablings
+1125	disgust	disgusts,disgusted,disgusting,disgustings
+1126	donut	donuts,doughnuts,doughnut
+1127	doorman	doormen
+1128	electronically	
+1129	elevate	elevates,elevated,elevating,elevatings
+1130	engagement	engagements
+1131	enrollment	enrollments,enrolments,enrolment
+1132	euro	euros
+1133	forbid	forbids,forbade,forbidding,forbidden
+1134	fork	forks,forked,forking,forkings
+1135	foster	fosters,fostered,fostering,fosterings
+1136	getaway	getaways
+1137	gossip	gossips,gossiped,gossiping,gossipings
+1138	hacker	hackers
+1139	hardworking	hardworkings
+1140	impatient	
+1141	indirect	indirects
+1142	interpreter	interpreters
+1143	intersection	intersections
+1144	irrelevant	
+1145	jeans	jean
+1146	journalism	
+1147	letterhead	letterheads
+1148	lifeguard	lifeguards
+1149	modem	modems
+1150	monument	monuments
+1151	mosquito	mosquitos,mosquitoe,mosquitoes
+1152	obligate	obligated,obligating,obligates
+1153	oblige	obliges,obliged,obliging,obligings
+1154	occurrence	occurrences
+1155	operational	operationals
+1156	outage	outages
+1157	overcrowd	overcrowds,overcrowded,overcrowding,overcrowdings
+1158	paralegal	paralegals
+1159	partially	
+1160	pepper	peppers,peppered,peppering,pepperings
+1161	permanently	
+1162	plow	plows,plowed,plowing,plough,ploughed,ploughing,ploughs,ploughings
+1163	query	queries,queried,querying,queryings
+1164	railway	railways
+1165	raincoat	raincoats
+1166	reconsider	reconsiders,reconsidered,reconsidering,reconsiderings
+1167	redesign	redesigns,redesigned,redesigning,redesignings
+1168	rehearsal	rehearsals
+1169	relaxation	relaxations
+1170	repetition	repetitions
+1171	retreat	retreats,retreated,retreating,retreatings
+1172	salon	salons
+1173	satellite	satellites
+1174	scenery	sceneries
+1175	serial	serials
+1176	sew	sews,sewed,sewing,sewn
+1177	sketch	sketches,sketched,sketching,sketchings
+1178	smartphone	smartphones,smartphoned,smartphoning,smartphonings
+1179	soar	soars,soared,soaring,soarings
+1180	stimulus	stimuli
+1181	stockbroker	stockbrokers
+1182	tablecloth	tablecloths
+1183	thirsty	thirstier,thirstiest
+1184	thrill	thrills,thrilled,thrilling,thril
+1185	tile	tiles,tiled,tiling,tilings
+1186	toiletry	toiletries
+1187	trademark	trademarks
+1188	tropical	tropicals
+1189	tuna	tunas
+1190	unemployed	
+1191	validate	validates,validated,validating,validatings
+1192	vanilla	
+1193	willingness	
+1194	wristwatch	wristwatches
+1195	abide	abides,abided,abiding,abidings
+1196	actively	
+1197	allergy	allergies
+1198	apprehensive	
+1199	automotive	
+1200	bacteria	
+1201	broaden	broadens,broadened,broadening,broadenings
+1202	bulb	bulbs,bulbed
+1203	by-law	by-laws
+1204	cheer	cheers,cheered,cheering,cheerings
+1205	complication	complications
+1206	considerate	
+1207	daytime	daytimes
+1208	decoration	decorations
+1209	discard	discards,discarded,discarding,discardings
+1210	drastically	
+1211	erase	erases,erased,erasing,erasings
+1212	explorer	explorers
+1213	factual	factuals
+1214	fixture	fixtures
+1215	footwear	footwears
+1216	genre	genres
+1217	gymnasium	gymnasiums
+1218	hereby	
+1219	hesitation	hesitations
+1220	homemade	homemades
+1221	hospitality	hospitalities
+1222	incoming	incomings
+1223	induction	inductions
+1224	inspiration	inspirations
+1225	intently	
+1226	mower	mowers
+1227	nutrition	
+1228	restatement	restatements
+1229	sedan	sedans
+1230	sunscreen	sunscreens
+1231	wellness	
+1232	workbook	workbooks
+1233	bookcase	bookcases
+1234	cleanliness	
+1235	contestant	contestants
+1236	ethics	ethic
+1237	healthful	
+1238	inefficient	
+1239	liter	liters,litres,litre
+1240	recession	recessions
+1241	timeline	timelines
+1242	unreliable	unreliables
+1243	acclaim	acclaims,acclaimed,acclaiming,acclaimings
+1244	chronic	chronics
+1245	deteriorate	deteriorates,deteriorated,deteriorating,deterioratings
+1246	resemble	resembles,resembled,resembling,resemblings
+1247	unauthorized	unauthorizes,unauthorizing,unauthorizings,unauthorise,unauthorised,unauthorising
+1248	violate	violates,violated,violating,violatings
+1249	unplug	unplugs,unpluged,unpluging,unplugings,unplugged,unplugging,unpluggings
+1250	videoconference	videoconferences,videoconferenced,videoconferencing,videoconferencings

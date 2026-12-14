@@ -82,7 +82,8 @@ fun App(vm: AppViewModel = viewModel()) {
         notice?.let { snackbar.showSnackbar(it); vm.clearNotice() }
     }
 
-    StudyTheme {
+    val toeic = rememberToeicWords()
+    StudyTheme { androidx.compose.runtime.CompositionLocalProvider(LocalToeic provides toeic) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
@@ -179,7 +180,7 @@ fun App(vm: AppViewModel = viewModel()) {
                            onRetest = { showSettings = false; vm.openPlacement() },
                            onStock = { showSettings = false; stockOpen = true })
         }
-    }
+    } }
 }
 
 private fun syncLabel(sync: SyncStatus, pending: Int, lastSyncAt: String?): String {
