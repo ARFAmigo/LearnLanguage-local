@@ -80,7 +80,8 @@ fun WritingProgress(c: Coach, today: LocalDate, vm: AppViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: () -> Unit) {
+fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, taskId: String? = null,
+                  onSaved: (WritingLog) -> Unit = {}, close: () -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("writing-en", Context.MODE_PRIVATE)
     val today = LocalDate.now()
     val logs = state.coach.writing
@@ -88,10 +89,12 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
     val known = state.words.filter { it.status == "known" }.map { it.id }.toSet()
     val due = state.reviewItems.filter { it.wordId !in known && it.dueAt <= today.toString() && state.reviewedOn[it.id] != today.toString() }
         .map { it.lemma }.toSet()
-    fun next() = WritingDraft(state.coach.nextWriting(today, due).id)
+    // 打基礎 (#23) names today's sentence; otherwise the usual pick
+    fun next() = WritingDraft(taskId ?: state.coach.nextWriting(today, due).id)
     var draft by remember {
         val saved = runCatching { AppJson.decodeFromString<WritingDraft>(prefs.getString("draft","")!!) }.getOrNull()
         mutableStateOf(saved?.takeIf { d -> d.lang == "en" && writingBank.any { it.id == d.task } &&
+            (taskId == null || d.task == taskId) &&
             logs.none { it.uid == d.uid } } ?: next())
     }
     BackHandler { close() }
@@ -123,6 +126,7 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 if (c.writing.any { it.uid == log.uid }) c else c.copy(writing = c.writing + log,
                     writingChecks = if (log.first == "check") c.writingChecks + (log.uid to local) else c.writingChecks)
             }
+            onSaved(log)
         }
         fun insert(value: String) {
             val before = field.text.take(field.selection.min)
@@ -249,7 +253,7 @@ fun WritingScreen(state: AppState, vm: AppViewModel, modifier: Modifier, close: 
                 if (saved) {
                     Text("已保存 · 今天已練 $count 句", color = Ink.Review.color)
                     Button(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("今天先到這裡") }
-                    if (count < 3) TextButton(onClick = { draft = next() }) { Text("再試一句") }
+                    if (count < 3 && taskId == null) TextButton(onClick = { draft = next() }) { Text("再試一句") }
                 } else {
                     OutlinedButton(onClick = { finish() }) {
                         Text(when (draft.feedback) {

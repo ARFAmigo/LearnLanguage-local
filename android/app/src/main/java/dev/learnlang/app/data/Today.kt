@@ -9,7 +9,7 @@ import java.time.LocalDate
  * Counting rules follow the existing statistics: looking at an answer is not practice, a question counts
  * once per day, and the first answer of a question is what "first try" means.
  */
-enum class StepKind { Words, Main, Writing, Review }
+enum class StepKind { Words, Main, Writing, Review, Listen }
 
 data class TodayStep(
     val kind: StepKind,
