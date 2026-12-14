@@ -372,7 +372,7 @@ private fun BasicsTrialPanel(c: Coach, today: java.time.LocalDate) {
                 Text("${d.seconds / 60} 分 ${d.seconds % 60} 秒", fontWeight = FontWeight.Bold)
             }
             Text(listOfNotNull(
-                if (d.stuck.isEmpty()) "三步都完成" else "停在：" + d.stuck.joinToString("、"),
+                if (d.stuck.isEmpty()) "聽讀和造句都完成" else "停在：" + d.stuck.joinToString("、"),
                 d.help?.let { "造句：$it" },
             ).joinToString("　·　"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

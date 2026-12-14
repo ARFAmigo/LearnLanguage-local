@@ -89,10 +89,11 @@ fun Coach.todaySummary(today: LocalDate): TodaySummary {
                         fixed, creditedSentences()[date] ?: 0)
 }
 
-/** "近 7 天練了 N 天": any answered question, credited sentence or reviewed word card. Never resets to zero. */
+/** "近 7 天練了 N 天": any answered question, credited sentence, reviewed word card or basics step. Never resets to zero. */
 fun Coach.activeDays(today: LocalDate, wordDays: Collection<String> = emptyList()): Int {
     val from = today.minusDays(6).toString()
     val to = today.toString()
-    val days = activeLog().map { it.day } + creditedSentences().keys + wordDays
+    val days = activeLog().map { it.day } + creditedSentences().keys + wordDays +
+        basics.filter { !it.skipped }.map { it.day }
     return days.filter { it in from..to }.toSet().size
 }

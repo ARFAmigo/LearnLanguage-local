@@ -111,4 +111,10 @@ class BasicsTest {
         )
         assertEquals(FreshSentences(tried = 2, solo = 1), coach.copy(writing = logs).freshSentences())
     }
+
+    @Test fun aBasicsListeningDayCountsAsActive() {
+        val c = coach.copy(basics = listOf(BasicsLog(day0.toString(), 2, "habit-0", 30)))
+        assertEquals(1, c.activeDays(day0))
+        assertEquals(0, coach.copy(basics = listOf(BasicsLog(day0.toString(), 2, skipped = true))).activeDays(day0))
+    }
 }

@@ -102,7 +102,7 @@ data class BasicsDay(
     val day: String,
     val topic: String,
     val seconds: Int,
-    val stuck: List<String>,        // steps not done or skipped
+    val stuck: List<String>,        // steps 2 and 3 not done or skipped (word recall is counted elsewhere)
     val help: String?,              // step 3: 無提示 / 用提示 / 排序 / 看答案 / 待核對, or null when not written
 )
 
