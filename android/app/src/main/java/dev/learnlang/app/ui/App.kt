@@ -229,6 +229,14 @@ private fun SettingsDialog(url: String, token: String, syncHours: Int, level: St
                 Text("目標分數、每天時間和計畫長度在「進度 → 設定」。", style = MaterialTheme.typography.bodySmall)
                 Text("連線", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 OutlinedTextField(u, { u = it }, label = { Text("伺服器網址") }, singleLine = true)
+                // what will be saved, and what was fixed in what was typed (#16)
+                val fixed = dev.learnlang.app.data.normalizeServerUrl(u)
+                if (fixed.fixes.isNotEmpty()) {
+                    Text("會存成：${fixed.url}", style = MaterialTheme.typography.bodySmall,
+                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+                    fixed.fixes.forEach { Text("・$it", style = MaterialTheme.typography.bodySmall,
+                                               color = MaterialTheme.colorScheme.primary) }
+                }
                 Text("USB 開發：http://127.0.0.1:8000（需 adb reverse）\nTailscale：https://<Mac 名稱>.<tailnet>.ts.net",
                      style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
                 OutlinedTextField(t, { t = it }, label = { Text("Token") }, singleLine = true,
@@ -243,7 +251,9 @@ private fun SettingsDialog(url: String, token: String, syncHours: Int, level: St
                      style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(u, t, h) }) { Text("儲存並同步") } },
+        confirmButton = { TextButton(onClick = {
+            onSave(dev.learnlang.app.data.normalizeServerUrl(u).url, t.trim(), h)   // pasted tokens often carry a space
+        }) { Text("儲存並同步") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
