@@ -115,7 +115,9 @@ rem ---- sets JOK when %1\bin\java.exe is Java 17-23 ----
 set "JOK="
 set "JV="
 set "JMAJOR="
-for /f "tokens=3" %%V in ('""%~1\bin\java.exe" -version 2^>^&1 ^| findstr /i "version""') do set "JV=%%~V"
+rem write the version text to a file: piping inside for /f broke the redirect on Windows
+"%~1\bin\java.exe" -version > "%TEMP%\learnlang-java.txt" 2>&1
+for /f "usebackq tokens=3" %%V in ("%TEMP%\learnlang-java.txt") do if not defined JV set "JV=%%~V"
 if not defined JV exit /b
 for /f "delims=." %%M in ("!JV!") do set "JMAJOR=%%M"
 if !JMAJOR! GEQ 17 if !JMAJOR! LEQ 23 set "JOK=1"
