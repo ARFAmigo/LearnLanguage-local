@@ -9,7 +9,7 @@ from learnlang import db, repo, stock
 from learnlang.dictionary import Dictionary
 from learnlang.generator import BlindOut, FormQOut, PackRejected, Plan
 from learnlang.ollama import OllamaError
-from learnlang.part5 import GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut, kind_for
+from learnlang.part5 import double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut, kind_for
 from learnlang.profiles import load_profile
 from learnlang.validate import LETTERS
 
@@ -268,3 +268,9 @@ def test_verb_slot_needs_verb_distractors(d):
     g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(3))
     wrong = g._vocab_distractors("coordinate", "coordinate", "v", "B1", [])
     assert len(wrong) == 3 and all("v" in _groups(d, w) for w in wrong)
+
+
+def test_double_determiner():
+    assert double_determiner("checking the ____ equipment every week.", "their")
+    assert not double_determiner("checking ____ equipment every week.", "their")
+    assert not double_determiner("checking the ____ equipment every week.", "new")
