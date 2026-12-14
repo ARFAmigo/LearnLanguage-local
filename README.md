@@ -49,6 +49,10 @@ API 文件：伺服器啟動後打開 http://127.0.0.1:8000/docs（需在右上�
 
 ## Android App（android/）
 
+**一鍵建置並安裝**：Mac 雙擊 `install-android.command`，Windows 雙擊 `install-android.bat`。腳本會自己找 JDK 17 和 Android SDK（裝 Android Studio 就有），建置 APK；手機用 USB 接上並允許 USB 偵錯時會順便安裝並開啟 App。
+- 換一台電腦建置時，簽章會不同，不能直接覆蓋手機上的 App。把原本電腦的 `~/.android/debug.keystore`（Windows：`%USERPROFILE%\.android\debug.keystore`）複製過去即可；腳本不會自動解除安裝。
+- 沒有 `server/.env` 的電腦（例如 Windows）建出來的 App 不內建連線設定：更新安裝沿用手機上原本的設定，全新安裝要在 App 設定裡輸入。
+
 需要 JDK 17（Android Studio 內建的 JDK 25 太新，Gradle 8.11 不支援）：`brew install openjdk@17`。
 Debug 版會在建置時從 `server/.env` 讀入 Token，不用手動輸入。
 
