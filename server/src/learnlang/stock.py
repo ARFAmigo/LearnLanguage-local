@@ -12,8 +12,8 @@ from learnlang import db
 
 DEFAULT_CAP = 1000          # reading packs (Part 6/7 style questions)
 DEFAULT_PART5_CAP = 300     # standalone Part 5 questions
-CAP_CHOICES = (300, 1000, 2000, 0)  # 0 = no cap
-PART5_CAP_CHOICES = (100, 300, 500, 1000)
+CAP_CHOICES = (300, 1000, 3000, 5000, 0)  # 0 = no cap; text is small, the real limit is generation and review
+PART5_CAP_CHOICES = (100, 300, 1000, 3000, 5000, 0)
 PART5 = "part5"
 QTYPES = {"form_cloze": "Part 5 詞性／搭配", "context_cloze": "Part 6 段落填空", "comprehension": "Part 7 閱讀理解"}
 

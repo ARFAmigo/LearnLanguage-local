@@ -152,7 +152,7 @@ def test_cap_stops_generation(d, tmp_path, monkeypatch):
     night = datetime(2026, 12, 13, 2, 30)
     from learnlang import stock
     stock.set_cap(conn, "en-toeic", 3, "2026-12-13T00:00:00+00:00")
-    stock.set_cap(conn, "en-toeic", 0, "2026-12-13T00:00:00+00:00", part5=True)
+    monkeypatch.setattr(batch, "_part5_room", lambda *a: 0)   # Part 5 full: this test is about the reading cap
     monkeypatch.setattr(batch, "plan_packs", lambda *a, **k: [plan(), plan(), plan()])
     with conn:
         conn.execute("UPDATE words SET enriched = 1")

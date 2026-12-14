@@ -181,10 +181,10 @@ private fun Limits(st: StockStats?, change: (Int)->Unit, change5: (Int)->Unit) {
     if (st == null) { Text("連上 Mac 同步一次後即可調整。"); return }
     val p = st.part5 ?: Part5Stock()
     Text("Mac 未做題數上限",style=MaterialTheme.typography.titleMedium)
-    Text("待審草稿也會預留空間。降低上限只會暫停補題，已下載的題目會保留。",style=MaterialTheme.typography.bodyMedium)
+    Text("待審草稿也會預留空間。降低上限只會暫停補題，已下載的題目會保留。題目是文字，容量不是問題；真正的限制是每晚能出多少題和審題時間。",style=MaterialTheme.typography.bodyMedium)
     for (is5 in listOf(true,false)) {
         val cap = if (is5) p.cap else st.cap
-        val choices = if (is5) listOf(100,300,500,1000) else listOf(300,1000,2000,0)
+        val choices = if (is5) listOf(100,300,1000,3000,5000,0) else listOf(300,1000,3000,5000,0)
         val counts = if (is5) p.byKind else st.byType + st.byLevel
         Block(if (is5) "Part 5 單句填空" else "綜合短文") {
             Text("未做 ${if (is5) p.unanswered else st.unanswered} 題　·　已做 ${if (is5) p.answered else st.answered} 題")

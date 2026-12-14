@@ -127,28 +127,12 @@ internal fun StudyRow(mark: String, ink: Ink, title: String, hint: String, actio
     }
 }
 
+/** Practice rows: Part 2 listening, Part 5 (weak-point card, sets, wrong answers) and the mock test. */
 @Composable
-fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan: () -> Unit, openSkill: (String) -> Unit, openWriting: () -> Unit) {
+fun PracticeRows(state: AppState, vm: AppViewModel, openPart5: () -> Unit, listening: Boolean) {
     val c = state.coach
-    var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(30_000)
-            today = LocalDate.now()
-        }
-    }
-    val date = today.toString()
-    val days = c.calendar()
-    val day = days.indexOf(c.paused?.let { LocalDate.parse(it) } ?: today)
-    val log = c.activeLog()
-    val done = log.filter { it.day == date }
+    val today = LocalDate.now()
     val weak = c.weak()
-    val light = date in c.light
-    val mins = if (light) 3 else c.minutes
-    val (listen, grammar) = c.targets(day, light)
-    val sentences = c.creditedSentences()[date] ?: 0
-    val left = (grammar - sentences - done.count { !it.listening }).coerceAtLeast(0)
-    val ears = (listen - done.count { it.listening }).coerceAtLeast(0)
     var dialog by rememberSaveable { mutableStateOf("") }
     val extras = c.exercises.filter { it.part == 2 }
     var selectedIds by rememberSaveable { mutableStateOf(intArrayOf()) }
@@ -157,69 +141,21 @@ fun CoachCard(state: AppState, vm: AppViewModel, openPart5: () -> Unit, openPlan
         selectedIds = c.audioOrder(pool, today).take(n).toIntArray()
         dialog = "audio"
     }
-    val focus = c.focus(today, ears > 0)
-    val recommended = focus?.takeIf { it.setBased && !light && (ears > 0 || state.part5Session?.submittedAt != null || state.part5Session == null) }
-    val suggestWriting = day >= 0 && day % 2 == 0 && left > 0 && sentences == 0 && state.part5Session == null
-    val total = grammar + listen
-    val finished = total - ears - left
-    val running = day >= 0 && c.paused == null
-    val mint = Color(0xFF80E8CE)
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
-         colors = CardDefaults.cardColors(containerColor = Color(0xFF152F50), contentColor = Color.White)) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TOEIC ${c.target}  ·  ${c.days} 天", color = mint, style = MaterialTheme.typography.labelLarge,
-                     modifier = Modifier.weight(1f))
-                TextButton(onClick = openPlan) { Text("規劃與進度 ›", color = Color.White) }
-            }
-            Text(when {
-                c.paused != null -> "計畫暫停中"
-                day < 0 -> "本期已結束"
-                finished == total -> "今天的練習完成了！"
-                else -> "第 ${day+1} 天  ·  ${phases[day*6/c.days]}"
-            }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            if (running) {
-                Text("已完成 $finished / $total 題　·　約 $mins 分鐘", style = MaterialTheme.typography.bodyMedium)
-                LinearProgressIndicator(progress = { finished.toFloat()/total }, modifier = Modifier.fillMaxWidth().height(7.dp),
-                    color = mint, trackColor = Color(0xFF425D79))
-                if (finished < total) {
-                    if (suggestWriting) Text("用 1 句中翻英替代 1 題閱讀，練習自己組句。", color = mint)
-                    else if (focus != null && !light) Text(focus.explanation, color = mint, style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = {
-                        if (suggestWriting) openWriting()
-                        else if (recommended != null) openSkill(recommended.skill)
-                        else if (ears > 0) openAudio(ears)
-                        else vm.practice(weak.isNotEmpty(), minOf(left, if (weak.isEmpty()) 10 else 3))
-                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                       colors = ButtonDefaults.buttonColors(containerColor = mint, contentColor = Color(0xFF102C42))) {
-                        Text(if (suggestWriting) "中翻英 · 1 句" else if (recommended != null) "加強${recommended.skill} · 1 組" else if (ears > 0) "開始聽力 · $ears 題" else if (weak.isNotEmpty()) "加強弱點" else "繼續 Part 5",
-                             fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            Spacer(Modifier.height(2.dp))
-        }
+    if (listening) {
+        StudyRow("P2", Ink.Audio, "應答問題", "${tracks.size+extras.size} 題 · 可慢速重聽", "選題數") { dialog = "size" }
+    } else {
+        Part5FocusCard(state, vm, openPart5)
+        val session = state.part5Session?.takeIf { it.submittedAt == null }
+        val fresh = Repository.unansweredPart5(state)
+        StudyRow("P5", Ink.Grammar, "單句填空", when {
+            session != null -> "已答 ${session.draft.size} / ${session.questionIds.size} 題"
+            fresh > 0 -> "每組 ${minOf(fresh,state.part5Size)} 題 · 剩 $fresh 題"
+            state.available5().isEmpty() -> "同步後取得題目"
+            else -> "重練已完成的題目"
+        }, if (session == null) "練習" else "繼續", state.available5().isNotEmpty(), openPart5)
+        StudyRow("↺", Ink.Mistake, "Part 5 錯題", "錯題與沒把握 ${weak.size} 題", "查看") { dialog = "weak" }
     }
-    Part5FocusCard(state, vm, openPart5)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("自主練習", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (running) TextButton(onClick = { vm.coach { it.copy(light = if (light) it.light-date else it.light+date) } }) {
-            Text(if (light) "恢復一般份量" else "改成 3 分鐘")
-        }
-    }
-    if (!suggestWriting || !running) WritingEntry(c, openWriting)
-    StudyRow("P2", Ink.Audio, "聽力應答", "${tracks.size+extras.size} 題 · 可慢速重聽", "選題數") { dialog = "size" }
-    val session = state.part5Session?.takeIf { it.submittedAt == null }
-    val fresh = Repository.unansweredPart5(state)
-    StudyRow("P5", Ink.Grammar, "單句填空", when {
-        session != null -> "已答 ${session.draft.size} / ${session.questionIds.size} 題"
-        fresh > 0 -> "每組 ${minOf(fresh,state.part5Size)} 題 · 剩 $fresh 題"
-        state.available5().isEmpty() -> "同步後取得題目"
-        else -> "重練已完成的題目"
-    }, if (session == null) "練習" else "繼續", state.available5().isNotEmpty(), openPart5)
-    StudyRow("考", Ink.Reading, "模擬考", "照考試規則計時 · 迷你約 20 分鐘", "開始") { vm.openMock() }
-    StudyRow("↺", Ink.Mistake, "Part 5 錯題", "錯題與沒把握 ${weak.size} 題", "查看") { dialog = "weak" }
-    if (dialog == "size") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("聽力應答") },
+    if (dialog == "size") AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("應答問題") },
         text = { Text("聽完問題與三個回答後作答，交卷再看逐字稿。") },
         confirmButton = { Button(onClick = { openAudio(3) }) { Text("練 3 題") } },
         dismissButton = { TextButton(onClick = { openAudio(5) }) { Text("練 5 題") } })
