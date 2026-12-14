@@ -7,6 +7,7 @@ launchd calls `scripts/run_batch.py` every 15 minutes. It only does real work wh
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import random
@@ -187,7 +188,12 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             packs_need = count > 0 and (stock.room(conn, profile.id) is None or stock.room(conn, profile.id) >= 3)
             p5_until = t0 + budget_s * (0.6 if packs_need else 1.0)
             p5 = Part5Generator(llm, d, profile, rng)
-            for i, plan in enumerate(plan_packs(conn, d, profile, p5_room, rng)):
+            p5_plans = plan_packs(conn, d, profile, p5_room, rng)
+            if p5.families:   # core words from the TOEIC list, not random dictionary words
+                cores = part5_mod.pick_cores(p5.families, len(p5_plans), part5_mod.used_cores(conn), rng,
+                                             part5_mod.looked_up(conn))
+                p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, p5.assign(cores))]
+            for i, plan in enumerate(p5_plans):
                 if time.monotonic() > p5_until or (stock.room(conn, profile.id, part5=True) or 0) <= 0:
                     break
                 kind = part5_mod.kind_for(i)
