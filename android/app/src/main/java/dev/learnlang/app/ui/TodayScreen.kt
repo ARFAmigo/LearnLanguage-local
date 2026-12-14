@@ -192,11 +192,15 @@ private fun ReviewDialog(state: AppState, today: LocalDate, onDone: () -> Unit, 
 }
 
 @Composable
-fun GenerationCard(state: AppState, onRequestPacks: () -> Unit) {
+fun GenerationCard(state: AppState, gen: GenerationActions) {
     val batch = state.batch
-    val pending = (batch?.pendingJobs ?: 0) > 0
-    Text(if (pending) "已排程，草稿經過審核後才能同步。"
-         else "每天 02:00–06:30 產生草稿，通過審核後才會下載。", style = MaterialTheme.typography.bodyMedium)
+    // ask the Mac every 10 seconds while this card is on screen
+    LaunchedEffect(Unit) { while (true) { gen.refresh(); kotlinx.coroutines.delay(10_000) } }
+    Text("每天 02:00–06:30 自動出題。Mac 空閒時也可以按「開始出題」，按「停止」就停；最多 4 小時、最晚 06:30。" +
+         "停止不影響今晚的出題。", style = MaterialTheme.typography.bodyMedium)
+    val now = gen.status
+    Text(now?.describe() ?: "連不到 Mac，看不到出題狀態", style = MaterialTheme.typography.bodyMedium,
+         fontWeight = if (now?.running == true) FontWeight.Bold else null)
     batch?.lastRun?.let { run ->
         val time = runCatching {
             val t = java.time.OffsetDateTime.parse(run.finishedAt ?: run.startedAt)
@@ -208,8 +212,16 @@ fun GenerationCard(state: AppState, onRequestPacks: () -> Unit) {
                   (if (run.relations > 0) "、新增關係字 ${run.relations} 個" else ""),
              style = MaterialTheme.typography.bodySmall)
     }
-    OutlinedButton(onClick = onRequestPacks, enabled = !pending) { Text(if (pending) "已排程" else "今晚出題") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = gen.start, enabled = now != null && !now.running && !now.waiting) { Text("開始出題") }
+        OutlinedButton(onClick = gen.stop, enabled = now != null && (now.running || now.waiting) && !now.stopping) {
+            Text("停止出題")
+        }
+    }
 }
+
+/** What the generation card can do (#18). */
+class GenerationActions(val status: MacBatch?, val start: () -> Unit, val stop: () -> Unit, val refresh: () -> Unit)
 
 @Composable
 private fun ReviewCard(item: ReviewItem, state: AppState, onGrade: (ReviewItem, Boolean) -> Unit) {

@@ -7,6 +7,8 @@ launchd calls `scripts/run_batch.py` every 15 minutes. It only does real work wh
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import dataclasses
 import json
 import logging
@@ -170,9 +172,11 @@ def _part5_room(conn: sqlite3.Connection, profile_id: str) -> int:
 
 
 def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, count: int,
-        rng: random.Random | None = None, budget_s: float = DAY_BUDGET_S, finish_jobs: bool = True) -> dict:
+        rng: random.Random | None = None, budget_s: float = DAY_BUDGET_S, finish_jobs: bool = True,
+        stop: Callable[[], bool] | None = None) -> dict:
     """Relations first (cheap), then packs until count or the time budget runs out.
-    finish_jobs=False keeps "generate tonight" requests pending when time ran out (pre-bed run → 02:00)."""
+    finish_jobs=False keeps "generate tonight" requests pending when time ran out (pre-bed run → 02:00).
+    stop() is the stop button (#18): checked between items, so the item in progress is finished first."""
     rng = rng or random.Random()
     started = db.now_iso()
     run_id = conn.execute("INSERT INTO batch_runs (started_at) VALUES (?)", (started,)).lastrowid
@@ -183,7 +187,14 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
     translated = 0
     vetted, dropped = 0, 0
     t0 = time.monotonic()
-    out_of_time = lambda: time.monotonic() - t0 > budget_s
+    stopped = False
+
+    def out_of_time() -> bool:
+        nonlocal stopped
+        if stop is not None and not stopped and stop():
+            stopped = True
+            notes.append("按了停止，已停止出題")
+        return stopped or time.monotonic() - t0 > budget_s
     hit_limit = False
     gen = Generator(llm, d, profile, rng)
     try:
@@ -243,7 +254,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
                 p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, p5.assign(cores))]
             grammar_n = rng.randrange(len(part5_mod.GRAMMAR_ORDER))   # every grammar point gets its turn
             for i, plan in enumerate(p5_plans):
-                if time.monotonic() > p5_until or _part5_room(conn, profile.id) <= 0:
+                if time.monotonic() > p5_until or out_of_time() or _part5_room(conn, profile.id) <= 0:
                     break
                 kind = part5_mod.kind_for(i)
                 t = time.monotonic()
@@ -265,7 +276,8 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         for plan in plan_packs(conn, d, profile, count, rng):
             if out_of_time():
                 hit_limit = True
-                notes.append(f"到了 {budget_s / 60:.0f} 分鐘上限，停止出題")
+                if not stopped:
+                    notes.append(f"到了 {budget_s / 60:.0f} 分鐘上限，停止出題")
                 break
             left = stock.room(conn, profile.id)
             if left is not None and left < 3:
@@ -287,7 +299,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         summary = {"produced": produced, "rejected": rejected, "minutes": round((time.monotonic() - t0) / 60, 1),
                    "relations": relations, "enriched_words": enriched_words, "part5": p5_made,
                    "part5_rejected": p5_rejected, "translated": translated, "drafts_published": vetted,
-                   "drafts_dropped": dropped, "notes": notes}
+                   "drafts_dropped": dropped, "stopped": stopped, "notes": notes}
         with conn:
             conn.execute("UPDATE batch_runs SET finished_at = ?, produced = ?, rejected = ?, notes = ? WHERE id = ?",
                          (db.now_iso(), produced, rejected, json.dumps(summary, ensure_ascii=False), run_id))

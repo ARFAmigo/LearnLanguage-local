@@ -33,6 +33,11 @@ class Api(private val baseUrl: String, private val token: String) {
         request("POST", "/jobs/packs", "{\"count\": $count}")
     }
 
+    /** Start, stop and watch question generation on the Mac (#18). */
+    fun batchStatus(): MacBatch = AppJson.decodeFromString(request("GET", "/batch/status"))
+    fun batchStart(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/start"))
+    fun batchStop(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/stop"))
+
     fun dict(q: String): DictEntry = AppJson.decodeFromString(request("GET", "/dict?q=" + enc(q)))
 
     fun suggest(q: String): List<Suggestion> =
