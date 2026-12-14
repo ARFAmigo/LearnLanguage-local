@@ -361,3 +361,39 @@ private fun WordNetwork(word: String, card: Word?, state: AppState, actions: Wor
         }
     }
 }
+
+
+/** The word card and its web opened from elsewhere (Part 5 answers, #11), with its own back stack. */
+@Composable
+fun WordBrowser(start: String, state: AppState, actions: WordActions, onClose: () -> Unit) {
+    val stack = remember(start) { mutableStateListOf(start) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
+                                                                 dismissOnBackPress = false)) {
+        BackHandler { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onClose() }
+        androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+            WordDetail(stack.last(), state, Modifier.fillMaxSize(), actions, onOpen = { stack.add(it) },
+                       onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else onClose() })
+        }
+    }
+}
+
+/** A sentence whose English words can be tapped (one word at a time; punctuation stays with the word). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TappableText(text: String, onWord: (String) -> Unit, modifier: Modifier = Modifier,
+                 style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+                 color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+                 fontWeight: androidx.compose.ui.text.font.FontWeight? = null) {
+    FlowRow(modifier) {
+        text.split(" ").filter { it.isNotEmpty() }.forEach { token ->
+            val word = tappableWord(token)
+            Text("$token ", style = style, color = color, fontWeight = fontWeight,
+                 modifier = if (word != null) Modifier.clickable { onWord(word) } else Modifier)
+        }
+    }
+}
+
+/** The word inside a token ("costs," → costs, "____" → null); one-letter tokens are not worth a card. */
+fun tappableWord(token: String): String? =
+    Regex("[A-Za-z][A-Za-z'-]*").find(token)?.value?.trim('\'', '-')?.lowercase()?.takeIf { it.length > 1 }

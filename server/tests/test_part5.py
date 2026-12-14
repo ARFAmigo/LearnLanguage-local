@@ -283,3 +283,37 @@ def test_part5_no_cap_keeps_generating(tmp_path):
     assert stock.room(conn, "en-toeic", part5=True) is None
     assert batch._part5_room(conn, "en-toeic") == batch.PART5_NO_CAP_PLANS
     assert 0 in stock.PART5_CAP_CHOICES and 5000 in stock.CAP_CHOICES
+
+
+
+class _Translator:
+    def __init__(self, text):
+        self.text = text
+
+    def ask(self, out, system, user, temperature, seed=None, retries=1):
+        if self.text is None:
+            raise OllamaError("down")
+        return out(zh=self.text)
+
+
+def test_translate_keeps_only_chinese():
+    from learnlang.part5 import translate
+    assert translate(_Translator("我们重视职场平等。"), "We value equality at work.") == "我們重視職場平等。"
+    assert translate(_Translator("We value equality at work."), "x") == ""   # not Chinese
+    assert translate(_Translator(None), "x") == ""                            # model failed
+    assert translate(_Translator("市場團隊需要準備プレゼンテーション資料"), "x") == ""  # Japanese slipped in
+
+
+def test_drafts_get_translations(tmp_path):
+    import json
+    from learnlang import part5
+    conn = db.connect(tmp_path / "app.sqlite")
+    q = {"stem": "Please submit it ____ Friday.", "answer": "A",
+         "options": [{"text": t} for t in ("by", "in", "on", "at")]}
+    with conn:
+        conn.execute("INSERT INTO settings VALUES ('candidate:en-toeic:part5:x', ?, '')",
+                     (json.dumps({"pack": {"questions": [q]}}),))
+        [(kind, ref, row)] = part5.untranslated(conn, 5)
+        assert kind == "draft" and part5.full_sentence(row) == "Please submit it by Friday."
+        part5.save_translation(conn, kind, ref, "請在週五前交。")
+    assert part5.untranslated(conn, 5) == []

@@ -24,7 +24,31 @@ data class Question(
     val evidence: String? = null,
     @SerialName("target_item_id") val targetItemId: Int? = null,
     val answered: String? = null, // filled by the server only when restoring after a reinstall
+    @SerialName("stem_zh") val stemZh: String? = null, // 🤖 Part 5 translation; null = not yet, "" = none
+    val meanings: List<String?> = emptyList(),          // 📖 dictionary meaning of each option (Part 5)
 )
+
+/** Chinese for a Part 5 question the phone already has (#11). */
+@Serializable
+data class Part5Note(
+    val id: Int,
+    @SerialName("stem_zh") val stemZh: String? = null,
+    val meanings: List<String?> = emptyList(),
+)
+
+/** Question ids still waiting for a translation or option meanings. */
+fun List<Pack>.needingNotes(): List<Int> =
+    flatMap { it.questions }.filter { it.stemZh == null || it.meanings.isEmpty() }.map { it.id }
+
+/** Puts fetched notes into the questions; a note without a translation keeps what the question had. */
+fun List<Pack>.withNotes(notes: List<Part5Note>): List<Pack> {
+    val byId = notes.associateBy { it.id }
+    return map { p ->
+        p.copy(questions = p.questions.map { q ->
+            byId[q.id]?.let { n -> q.copy(stemZh = n.stemZh ?: q.stemZh, meanings = n.meanings.ifEmpty { q.meanings }) } ?: q
+        })
+    }
+}
 
 @Serializable
 data class Pack(

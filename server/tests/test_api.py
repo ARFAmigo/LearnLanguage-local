@@ -269,3 +269,32 @@ def test_writing_retry_keeps_srs_and_stores_only_evidence(client, tmp_path):
     with sqlite3.connect(tmp_path/"app.sqlite") as con:
         saved = con.execute("select value_json from settings where key like 'writing:%'").fetchall()
         assert len(saved) == 1 and "private" not in saved[0][0]
+
+
+def test_part5_notes_give_translation_and_option_meanings(client):
+    from learnlang import db, part5, repo
+    from learnlang.config import get_settings
+    from learnlang.dictionary import Dictionary
+    s = get_settings()
+    conn = db.connect(s.db_path)
+    item = {"slug": "p5-notes", "genre": "part5", "scene": "辦公室", "title": "詞彙", "passage": "",
+            "core_word": "equality", "review_words": [], "level": "B1",
+            "questions": [{"qtype": "form_cloze", "stem": "We value ____ at work.",
+                           "options": [{"text": t, "error_type": "none" if t == "equality" else "nuance",
+                                        "reason_zh": "" if t == "equality" else "意思不對"}
+                                       for t in ("equality", "benefit", "because of", "xqzv")],
+                           "answer": "A", "explanation_zh": "equality 是平等，符合句意。", "target": None}]}
+    with conn:
+        repo.insert_pack(conn, Dictionary(s.dict_en_path), "en-toeic", "en", item, source="llm", model="fake")
+    q = client.get("/packs", params={"kind": "part5"}).json()[0]["questions"][0]
+    assert q["stem_zh"] is None                     # not translated yet
+    assert q["meanings"][0] and "平等" in q["meanings"][0] and q["meanings"][3] is None
+    with conn:
+        ((kind, ref, row),) = part5.untranslated(conn, 10)
+        assert part5.full_sentence(row) == "We value equality at work."
+        part5.save_translation(conn, kind, ref, "我們重視職場平等。")
+    assert part5.untranslated(conn, 10) == []
+    notes = client.post("/part5/notes", json={"ids": [q["id"], 999999]}).json()
+    assert notes == [{"id": q["id"], "stem_zh": "我們重視職場平等。", "meanings": q["meanings"]}]
+    reading = client.get("/packs", params={"kind": "reading"}).json()[0]["questions"][0]
+    assert reading["stem_zh"] is None and reading["meanings"] == []

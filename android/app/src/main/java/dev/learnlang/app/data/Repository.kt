@@ -95,6 +95,13 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
     /** Upload queued work, then download review items, new packs and word updates. */
     suspend fun sync() = syncMutex.withLock { withContext(Dispatchers.IO) { syncOnce() } }
 
+    private suspend fun fillPart5Notes(api: Api) {
+        val ids = _state.value.part5Items.needingNotes().take(500)
+        if (ids.isEmpty()) return
+        val notes = runCatching { api.part5Notes(ids) }.getOrNull() ?: return
+        update { s -> s.copy(part5Items = s.part5Items.withNotes(notes)) }
+    }
+
     private suspend fun syncOnce() {
         val snapshot = _state.value
         val api = Api(snapshot.serverUrl, snapshot.token)
@@ -163,6 +170,10 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
             val ackReq = SyncRequest(ackedPackIds = acks, since = _state.value.reviewSince)
             applySync(ackReq, api.sync(ackReq))
         }
+
+        // 2b. Chinese for Part 5 questions downloaded before their translation existed (#11); an older
+        //     server without the endpoint is not an error
+        fillPart5Notes(api)
 
         // 3. dictionary words and edges
         val words = api.words(_state.value.wordsSince)

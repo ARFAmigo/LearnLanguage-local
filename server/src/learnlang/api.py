@@ -22,6 +22,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from learnlang import db, repo, srs, refill
 from learnlang import placement as placement_mod
 from learnlang import stock as stock_mod
+from learnlang import part5 as part5_mod
 from learnlang.config import Settings, get_settings
 from learnlang.dictionary import Dictionary
 
@@ -91,6 +92,22 @@ class QuestionOut(BaseModel):
     evidence: str | None
     target_item_id: int | None
     answered: str | None = None  # the choice the phone already uploaded, so a reinstalled app can restore it
+    stem_zh: str | None = None   # 🤖 Part 5 whole-sentence translation ('' = could not translate)
+    meanings: list[str | None] = []  # 📖 dictionary meaning of each option (Part 5)
+
+
+class NotesIn(BaseModel):
+    ids: Annotated[list[int], Field(max_length=500)]
+
+
+class NoteOut(BaseModel):
+    id: int
+    stem_zh: str | None
+    meanings: list[str | None]
+
+
+def _meanings(d: Dictionary | None, options: list[dict]) -> list[str | None]:
+    return [part5_mod.gloss(d, o["text"]) for o in options] if d else []
 
 
 class PackOut(BaseModel):
@@ -301,7 +318,7 @@ def health(conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_settin
 
 
 @app.get("/packs")
-def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
+def get_packs(conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_settings)],
               profile: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 10,
               restore: bool = False, kind: Literal["all", "reading", "part5"] = "all") -> list[PackOut]:
     """Packs not yet acknowledged by the phone. Fetching again returns the same packs until /sync acks them.
@@ -331,12 +348,27 @@ def get_packs(conn: Conn, settings: Annotated[Settings, Depends(get_settings)],
                     options=json.loads(q["options_json"]), answer=q["answer"],
                     explanation_zh=q["explanation_zh"], evidence=q["evidence"], target_item_id=q["target_item_id"],
                     answered=_first_answer(conn, q["id"]),
+                    **({"stem_zh": q["stem_zh"], "meanings": _meanings(d, json.loads(q["options_json"]))}
+                       if p["genre"] == part5_mod.GENRE else {}),
                 ) for q in qs],
             ))
             if p["status"] == "ready":
                 conn.execute("UPDATE packs SET status = 'delivered', delivered_at = ? WHERE id = ?",
                              (db.now_iso(), p["id"]))
     return packs
+
+
+@app.post("/part5/notes")
+def part5_notes(body: NotesIn, conn: Conn, d: Dict) -> list[NoteOut]:
+    """Chinese for Part 5 questions the phone already has: translations made after they were downloaded
+    (stem_zh is null until the nightly batch gets to them) and dictionary meanings of the options."""
+    if not body.ids:
+        return []
+    rows = conn.execute(
+        f"""SELECT q.id, q.stem_zh, q.options_json FROM questions q JOIN packs p ON p.id = q.pack_id
+            WHERE p.genre = ? AND q.id IN ({",".join("?" * len(body.ids))})""", (part5_mod.GENRE, *body.ids))
+    return [NoteOut(id=r["id"], stem_zh=r["stem_zh"], meanings=_meanings(d, json.loads(r["options_json"])))
+            for r in rows]
 
 
 @app.post("/sync")

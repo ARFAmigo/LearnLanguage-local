@@ -9,7 +9,7 @@ from pathlib import Path
 SERVER_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_DB = SERVER_DIR / "data" / "app.sqlite"
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE words (
@@ -99,6 +99,7 @@ CREATE TABLE questions (
     answer         TEXT NOT NULL CHECK (answer IN ('A', 'B', 'C', 'D')),
     explanation_zh TEXT NOT NULL,
     evidence       TEXT,
+    stem_zh        TEXT,              -- 🤖 whole-sentence translation (Part 5); '' = tried and failed
     target_item_id INTEGER REFERENCES review_items(id),
     fingerprint    TEXT NOT NULL UNIQUE,
     status         TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'flagged', 'retired')),
@@ -195,6 +196,10 @@ def connect(path: Path = DEFAULT_DB) -> sqlite3.Connection:
         conn.execute("ALTER TABLE packs ADD COLUMN level TEXT")
         conn.execute("PRAGMA user_version = 5")
         version = 5
+    if version == 5:
+        conn.execute("ALTER TABLE questions ADD COLUMN stem_zh TEXT")
+        conn.execute("PRAGMA user_version = 6")
+        version = 6
     if version != SCHEMA_VERSION:
         raise RuntimeError(f"資料庫版本 {version} 與程式版本 {SCHEMA_VERSION} 不符，需要遷移")
     return conn

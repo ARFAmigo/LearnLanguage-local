@@ -65,6 +65,11 @@ fun App(vm: AppViewModel = viewModel()) {
     var writing by rememberSaveable { mutableStateOf(false) }
     var practicePage by rememberSaveable { mutableStateOf(PracticePage.Home) }
     var stockOpen by rememberSaveable { mutableStateOf(false) }
+    var wordOpen by rememberSaveable { mutableStateOf<String?>(null) }   // a word card over any screen (#11)
+    val wordActions = WordActions(
+        speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
+        lookup = vm::lookupDict, suggest = vm::suggest,
+    )
     var openPackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     val notice by vm.notice.collectAsStateWithLifecycle()
@@ -121,7 +126,7 @@ fun App(vm: AppViewModel = viewModel()) {
                 PlacementScreen(p, modifier, onRetry = vm::openPlacement, onClose = vm::closePlacement,
                                 onFinish = vm::finishPlacement)
             } else if (part5Open && state.part5Session != null) {
-                Part5Screen(state, modifier, Part5Actions(
+                Part5Screen(state, modifier, Part5Actions(openWord = { wordOpen = it },
                     lessonResults = state.coach.lessonResults, recordLesson = vm::recordLesson,
                     unsure = vm::unsure, report = vm::report, excluded = state.coach.blocked + state.coach.reports.keys,
                     choose = vm::choosePart5, goto = vm::gotoPart5, submit = vm::submitPart5,
@@ -152,15 +157,13 @@ fun App(vm: AppViewModel = viewModel()) {
                 Tab.Practice -> PracticeScreen(state, vm, modifier, practicePage, { practicePage = it }, recommended,
                     consumed = { recommended = null }, openWriting = { writing = true }, openPart5 = vm::openPart5,
                     openPackId = openPackId, openPack = { openPackId = it })
-                Tab.Words -> WordsScreen(state, modifier, WordActions(
-                    speak = vm::speak, setStatus = vm::setWordStatus, addWord = { vm.addWord(it) },
-                    lookup = vm::lookupDict, suggest = vm::suggest,
-                ))
+                Tab.Words -> WordsScreen(state, modifier, wordActions)
                 Tab.Progress -> PlanScreen(state.coach, vm, modifier, close = { tab = Tab.Today },
                     sets = { tab = Tab.Practice; practicePage = PracticePage.Sets }, embedded = true)
             }
         }
 
+        wordOpen?.let { WordBrowser(it, state, wordActions) { wordOpen = null } }
         if (stockAudio.isNotEmpty()) Listening(vm, state.coach.exercises.filter { it.part == 2 },
             stockAudio.toList()) { stockAudio = intArrayOf() }
 

@@ -13,6 +13,7 @@ grading, review scheduling and de-duplication all reuse the pack machinery.
 from __future__ import annotations
 
 import logging
+import json
 import re
 import uuid
 from datetime import date
@@ -238,6 +239,8 @@ class Part5Generator(Generator):
             raise PackRejected(f"answer {answer!r} repeats the word next to the blank")
         if answer and double_determiner(q["stem"], answer):
             raise PackRejected(f"answer {answer!r} follows another determiner")
+        if "options" in q:
+            q["stem_zh"] = translate(self.llm, full_sentence(q))
         return {
             "slug": f"p5-{date.today():%Y%m%d}-{uuid.uuid4().hex[:8]}",
             "genre": GENRE, "scene": plan.scene.zh, "title": KIND_LABELS[kind], "passage": "",
@@ -512,9 +515,83 @@ def grammar_point_for(i: int) -> str:
     return GRAMMAR_ORDER[i % len(GRAMMAR_ORDER)]
 
 
+# ── Chinese for the answer page (#11) ───────────────────────────────────────
+
+TRANSLATE_SYSTEM = ("You translate English business sentences into natural Traditional Chinese as used in Taiwan. "
+                    "Reply with JSON only.")
+
+
+class TranslateOut(BaseModel):
+    zh: str = Field(max_length=300)
+
+
+def full_sentence(q: dict) -> str:
+    """The stem with the right answer in the blank."""
+    answer = q["options"]["ABCD".index(q["answer"])]["text"]
+    return q["stem"].replace(BLANK_STEM, answer, 1)
+
+
+def translate(llm, sentence: str) -> str:
+    """🤖 Taiwan Chinese for one sentence; '' when the model fails or the result is not Chinese."""
+    prompt = ("Translate this English sentence into Traditional Chinese (Taiwan). Translate the whole meaning "
+              f"naturally; keep product and person names as they are.\n{sentence}")
+    for attempt in range(2):   # a second try with another seed when the first is not clean Chinese
+        try:
+            out = llm.ask(TranslateOut, TRANSLATE_SYSTEM, prompt, temperature=0.2 + 0.3 * attempt, seed=attempt)
+        except OllamaError as e:
+            log.info("translation failed: %s", e)
+            continue
+        text = zh(out.zh)
+        latin = len(re.findall(r"[A-Za-z]", text))
+        kana = re.search(r"[\u3040-\u30ff]", text)   # the 7B model sometimes slips into Japanese
+        if len(_CJK_RE.findall(text)) >= 4 and latin <= len(text) // 3 and not kana:
+            return text
+    return ""
+
+
+def gloss(d, text: str) -> str | None:
+    """📖 A short dictionary meaning for an option ("equality" → "n. 平等；均等"); None when not found."""
+    words = re.findall(r"[A-Za-z]+", text)
+    for query in ([text.strip()] if len(words) > 1 else []) + words[-1:]:
+        r = d.lookup(query)
+        entry = r.as_written or r.lemma
+        sense = next((s for s in (entry.senses if entry else []) if s.meanings), None)
+        if sense:
+            meaning = "；".join(sense.meanings[:2])
+            return f"{sense.pos.rstrip('.')}. {meaning}" if sense.pos else meaning
+    return None
+
+
+def untranslated(conn, limit: int) -> list[tuple[str, int | str, dict]]:
+    """Published questions and drafts still without a translation: ("q", question id, q) / ("draft", key, q)."""
+    out: list[tuple[str, int | str, dict]] = []
+    for r in conn.execute(
+            """SELECT q.id, q.stem, q.options_json, q.answer FROM questions q JOIN packs p ON p.id = q.pack_id
+               WHERE p.genre = ? AND q.status = 'active' AND q.stem_zh IS NULL ORDER BY q.id LIMIT ?""",
+            (GENRE, limit)):
+        out.append(("q", r[0], {"stem": r[1], "options": json.loads(r[2]), "answer": r[3]}))
+    for key, raw in conn.execute("SELECT key, value_json FROM settings WHERE key GLOB 'candidate:*:part5:*'"):
+        if len(out) >= limit:
+            break
+        q = ((json.loads(raw).get("pack") or {}).get("questions") or [{}])[0]
+        if "stem_zh" not in q and q.get("stem"):
+            out.append(("draft", key, q))
+    return out[:limit]
+
+
+def save_translation(conn, kind: str, ref, text: str) -> None:
+    if kind == "q":
+        conn.execute("UPDATE questions SET stem_zh = ? WHERE id = ?", (text, ref))
+        return
+    row = conn.execute("SELECT value_json FROM settings WHERE key = ?", (ref,)).fetchone()
+    if row:
+        data = json.loads(row[0])
+        data["pack"]["questions"][0]["stem_zh"] = text
+        conn.execute("UPDATE settings SET value_json = ? WHERE key = ?", (json.dumps(data, ensure_ascii=False), ref))
+
+
 def used_cores(conn) -> set[str]:
     """Core words of published Part 5 items and of drafts still waiting for review."""
-    import json
     used = {r[0].lower() for r in conn.execute(
         "SELECT core_word FROM packs WHERE genre = ? AND core_word IS NOT NULL", (GENRE,))}
     for (raw,) in conn.execute("SELECT value_json FROM settings WHERE key GLOB 'candidate:*:part5:*'"):
