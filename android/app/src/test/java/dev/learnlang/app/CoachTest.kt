@@ -51,7 +51,7 @@ class CoachTest {
         val c = Coach(reports = mapOf(1 to "雙解"), blocked = setOf(3),
             log = listOf(ResultLog(day,1,"詞性",false)))
         val s = AppState(part5Items = packs, coach = c)
-        assertEquals(listOf(2,4,5,6), s.practiceIds(false,5))
+        assertEquals(setOf(2,4,5,6), s.practiceIds(false,5).toSet())
         assertTrue(c.weak().isEmpty())
         assertEquals(c, AppJson.decodeFromString<Coach>(AppJson.encodeToString(Coach.serializer(), c)))
     }
@@ -62,5 +62,22 @@ class CoachTest {
         assertEquals(3, s.practiceIds(true,3).first())
         assertTrue(c.copy(log = c.log+ResultLog(day,1,"詞性",true)).weak().isEmpty())
         assertEquals(3, s.copy(answers = (1..6).associateWith { "A" }).practiceIds(false,3).size)
+    }
+
+    @Test fun aWeakSkillDoesNotFillTheWholeSet() {
+        val skill = { id: Int -> when { id <= 10 -> "連接詞"; id <= 14 -> "詞性"; id <= 18 -> "介系詞"; else -> "時態" } }
+        val ids = (1..22).toList()
+        val weakFirst = { s: String? -> if (s == "連接詞") 0.6 else 0.2 }
+        for (count in listOf(3, 5, 10)) {
+            val set = mixBySkill(ids, skill, weakFirst, count)
+            assertEquals(count, set.size)
+            val weak = set.filter { skill(it) == "連接詞" }
+            assertTrue("$count: ${weak.size}", weak.size <= weakQuota(count) && weak.isNotEmpty())
+            assertTrue(set.map(skill).toSet().size >= minOf(3, count))
+            assertTrue(set.zipWithNext().none { (a, b) -> skill(a) == "連接詞" && skill(b) == "連接詞" })
+        }
+        assertEquals(listOf(2, 4), listOf(3, 5, 10).map { weakQuota(it) }.drop(1))
+        // only the weak skill is left: it fills the set
+        assertEquals(listOf(1, 2, 3), mixBySkill(listOf(1, 2, 3), skill, weakFirst, 5))
     }
 }

@@ -77,20 +77,41 @@ fun AppState.available5() = part5Items.filter { p ->
     p.questions.none { it.id in coach.reports || it.id in coach.blocked }
 }
 
+/** The weakest skill may fill at most this many questions of a set (about 40 %): 3→1, 5→2, 10→4. */
+fun weakQuota(count: Int) = maxOf(1, count * 2 / 5)
+
+/**
+ * One practice set (#10): the weakest skill gets at most [weakQuota] questions, the rest go round-robin over the
+ * other skills, and the weak ones are spread through the set instead of coming one after another. Only when the
+ * other skills run out does the weak skill fill the set. [ids] keeps its order within each skill.
+ */
+fun mixBySkill(ids: List<Int>, skillOf: (Int) -> String?, priority: (String?) -> Double, count: Int): List<Int> {
+    if (ids.isEmpty() || count <= 0) return emptyList()
+    val bySkill = ids.distinct().groupBy(skillOf)
+    val skills = bySkill.keys.sortedByDescending(priority)   // stable: equal priorities keep their first appearance
+    val weak = bySkill.getValue(skills.first()).take(weakQuota(count)).toMutableList()
+    val queues = skills.drop(1).map { bySkill.getValue(it).toMutableList() }
+    val others = mutableListOf<Int>()
+    while (others.size < count - weak.size && queues.any { it.isNotEmpty() }) {
+        for (q in queues) if (q.isNotEmpty() && others.size < count - weak.size) others += q.removeAt(0)
+    }
+    weak += bySkill.getValue(skills.first()).drop(weak.size).take(count - weak.size - others.size)
+    // spread: the gaps between weak questions are filled first, then the two ends
+    val gaps = List(weak.size + 1) { mutableListOf<Int>() }
+    val order = (1 until weak.size) + listOf(0, weak.size)
+    others.forEachIndexed { i, id -> gaps[order[i % order.size]] += id }
+    return buildList { weak.forEachIndexed { i, id -> addAll(gaps[i]); add(id) }; addAll(gaps[weak.size]) }
+}
+
 fun AppState.practiceIds(review: Boolean, count: Int): List<Int> {
     val all = available5().flatMap { p -> p.questions.map { it.id to p.title } }.toMap()
     val fresh = all.keys.filterNot { it in answers }
     if (!review) {
-        if (fresh.isNotEmpty()) {
-            val weights = coach.testRates().associate { it.name to it.priority }
-            val priority = fresh.sortedByDescending { weights[all[it]] ?: UNKNOWN_PRIORITY }
-            // Prefer weaker skills but retain at least one other topic when available.
-            val main = all[priority.first()]
-            val mix = priority.firstOrNull { all[it] != main }
-            return (priority.take(2) + listOfNotNull(mix) + priority).distinct().take(count)
-        }
+        val weights = coach.testRates().associate { it.name to it.priority }
+        val priority = { skill: String? -> weights[skill] ?: UNKNOWN_PRIORITY }
+        if (fresh.isNotEmpty()) return mixBySkill(fresh, { all[it] }, priority, count)
         val last = coach.activeLog().mapIndexed { i, r -> r.id to i }.toMap()
-        return all.keys.sortedBy { last[it] ?: -1 }.take(count)
+        return mixBySkill(all.keys.sortedBy { last[it] ?: -1 }, { all[it] }, priority, count)
     }
     val preferred = part5Focus()?.rate?.name
     val weak = coach.weak().sortedByDescending { it.skill == preferred }
