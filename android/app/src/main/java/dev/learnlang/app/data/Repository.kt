@@ -101,6 +101,9 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
 
         // 1. upload answers + lookups + acks
         val sent = SyncRequest(
+            writing = snapshot.coach.writing.filterNot { it.synced }.take(100).map { it.copy(usedTips = emptyMap()) },
+            reports = snapshot.coach.reports,
+            part5Cap = snapshot.pendingPart5Cap,
             level = snapshot.level.takeIf { snapshot.levelDirty },
             wordStatus = snapshot.pendingWordStatus,
             stockCap = snapshot.pendingStockCap,
@@ -109,12 +112,21 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         )
         val resp = api.sync(sent)
         applySync(sent, resp)
+        val ready = resp.exercises.filter { set ->
+            if (!set.audio) true else {
+                val dest = File(file.parentFile, "exercise-${set.id}.wav")
+                dest.isFile || runCatching { api.downloadAudio(set.id, dest) }.isSuccess
+            }
+        }
+        update { s -> s.copy(coach = s.coach.copy(
+            exercises = (ready + s.coach.exercises).distinctBy { it.id }.sortedBy { it.id },
+            quality = resp.quality)) }
 
         // 2. new packs; acknowledge them only after they are saved locally.
         //    With no local packs (fresh install or cleared data) ask the server to restore everything,
         //    including packs this phone had acknowledged before and the answers already uploaded.
         //    The phone keeps at most KEEP_UNFINISHED unfinished packs; the rest of the stock stays on the Mac.
-        val restore = _state.value.packs.isEmpty()
+        val restore = _state.value.packs.isEmpty() && _state.value.part5Items.isEmpty()
         val known = _state.value.packs.map { it.id }.toSet()
         val room = KEEP_UNFINISHED - unfinishedPacks(_state.value)
         val fresh = when {
@@ -122,6 +134,21 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
             room > 0 -> api.packs(limit = room, restore = false)
             else -> emptyList()
         }.filter { it.id !in known }
+        // Part 5 questions: keep KEEP_PART5 unanswered on the phone
+        val knownP5 = _state.value.part5Items.map { it.id }.toSet()
+        val p5Room = KEEP_PART5 - unansweredPart5(_state.value)
+        val freshP5 = when {
+            restore -> api.packs(limit = 100, restore = true, kind = "part5")
+            p5Room > 0 -> api.packs(limit = p5Room, restore = false, kind = "part5")
+            else -> emptyList()
+        }.filter { it.id !in knownP5 }
+        if (freshP5.isNotEmpty()) update { s ->
+            val restoredAnswers = freshP5.flatMap { p -> p.questions.mapNotNull { q -> q.answered?.let { q.id to it } } }
+                .filter { (id, _) -> id !in s.answers }
+            val answers = s.answers + restoredAnswers
+            s.copy(part5Items = prunePart5(s.part5Items + freshP5, answers, s.part5Session), answers = answers,
+                   pendingAcks = (s.pendingAcks + freshP5.map { it.id }).distinct())
+        }
         if (fresh.isNotEmpty()) update { s ->
             val restoredAnswers = fresh.flatMap { p -> p.questions.mapNotNull { q -> q.answered?.let { q.id to it } } }
                 .filter { (id, _) -> id !in s.answers }
@@ -153,7 +180,11 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         val results = resp.lookups.associateBy { it.clientUuid }
         val items = s.reviewItems.associateBy { it.id }.toMutableMap()
         resp.reviewItems.forEach { items[it.id] = it }
+        resp.blockedReviews.forEach { items.remove(it) }
         s.copy(
+            coach = s.coach.copy(writing = s.coach.writing.map {
+                if (it.uid in resp.writingAck) it.copy(synced = true) else it
+            }, blocked = s.coach.blocked + resp.blocked),
             pendingAttempts = s.pendingAttempts.filterNot { it.clientUuid in handled },
             pendingLookups = s.pendingLookups.filterNot { it.clientUuid in sentLookups },
             pendingAcks = s.pendingAcks - resp.ackedPackIds.toSet(),
@@ -167,7 +198,12 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
             stock = resp.stock?.let { st -> s.pendingStockCap?.takeIf { it != sent.stockCap }?.let { st.copy(cap = it.cap) } ?: st }
                 ?: s.stock,
             pendingStockCap = s.pendingStockCap?.takeIf { it != sent.stockCap },
-        )
+            pendingPart5Cap = s.pendingPart5Cap?.takeIf { it != sent.part5Cap },
+        ).let { n ->
+            // a cap changed on the phone after this request was built stays visible until it is uploaded
+            val local = n.pendingPart5Cap ?: return@let n
+            n.copy(stock = n.stock?.let { st -> st.copy(part5 = (st.part5 ?: Part5Stock()).copy(cap = local.cap)) })
+        }
     }
 
     private fun newestLevel(local: LevelIO?, server: LevelIO?): LevelIO? {
@@ -209,6 +245,81 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
                stock = (s.stock ?: StockStats()).copy(cap = cap))
     }
 
+    // ── Part 5 sets ─────────────────────────────────────────────────────────
+
+    suspend fun setPart5Size(n: Int) = update { it.copy(part5Size = n) }
+
+    suspend fun setPart5Cap(cap: Int) = update { s ->
+        val st = s.stock ?: StockStats()
+        s.copy(pendingPart5Cap = StockCapIn(cap, OffsetDateTime.now().toString()),
+               stock = st.copy(part5 = (st.part5 ?: Part5Stock()).copy(cap = cap)))
+    }
+
+    /** Starts a set with up to part5Size unanswered questions (keeps an unfinished set if there is one). */
+    suspend fun coach(change: (Coach) -> Coach) = update { it.copy(coach = change(it.coach)) }
+
+    suspend fun startPart5(review: Boolean = false, count: Int? = null, topic: String? = null) = update { s ->
+        if (s.part5Session != null && s.part5Session.submittedAt == null) return@update s
+        val ids = if (topic == null) s.practiceIds(review, count ?: s.part5Size)
+                  else s.topicIds(topic)
+        if (ids.isEmpty()) return@update s.copy(part5Session = null)
+        s.copy(part5Session = Part5Session(ids, startedAt = OffsetDateTime.now().toString()))
+    }
+
+    suspend fun updatePart5(transform: (Part5Session) -> Part5Session) = update { s ->
+        val session = s.part5Session ?: return@update s
+        if (session.submittedAt != null) return@update s
+        s.copy(part5Session = transform(session))
+    }
+
+    /** Hands the set in: chosen answers are recorded (and uploaded); skipped questions come back in a later set. */
+    suspend fun submitPart5(elapsedSec: Int) = update { s ->
+        val session = s.part5Session ?: return@update s
+        if (session.submittedAt != null) return@update s
+        val questions = s.part5Items.flatMap { it.questions }.associateBy { it.id }
+        val now = OffsetDateTime.now().toString()
+        val skills = s.available5().flatMap { p -> p.questions.map { it.id to p.title } }.toMap()
+        val valid = session.draft.filterKeys { it in skills }
+        val chosen = valid.filterKeys { it !in s.answers }
+        val logs = valid.map { (id, letter) ->
+            ResultLog(LocalDate.now().toString(), id, skills[id] ?: "綜合", questions.getValue(id).answer == letter,
+                      id in session.unsure, elapsedSec / valid.size)
+        }
+        s.copy(
+            coach = s.coach.copy(log = s.coach.log + logs),
+            answers = s.answers + chosen,
+            pendingAttempts = s.pendingAttempts + chosen.map { (id, letter) ->
+                val q = questions.getValue(id)
+                AttemptIn(clientUuid = UUID.randomUUID().toString(), kind = "question", questionId = id,
+                          questionVersion = q.version, chosen = letter, answeredAt = now)
+            },
+            part5Session = session.copy(submittedAt = now, elapsedSec = elapsedSec),
+        )
+    }
+
+    /** Records a finished mock: learning log, mock history (adjusts the plan) and Part 5 answers for the Mac. */
+    suspend fun submitMock(exam: MockExam, picks: Map<Int, Char>, readingUsed: Int) = update { s ->
+        val day = LocalDate.now().toString()
+        val questions = s.part5Items.flatMap { it.questions }.associateBy { it.id }
+        val now = OffsetDateTime.now().toString()
+        val chosen = exam.part5Answers(picks).filterKeys { it in questions && it !in s.answers }
+        s.copy(
+            coach = s.coach.copy(log = s.coach.log + exam.logs(picks, day))
+                .withMock(exam.record(picks, day, readingUsed), LocalDate.now()),
+            answers = s.answers + chosen,
+            pendingAttempts = s.pendingAttempts + chosen.map { (id, letter) ->
+                val q = questions.getValue(id)
+                AttemptIn(clientUuid = UUID.randomUUID().toString(), kind = "question", questionId = id,
+                          questionVersion = q.version, chosen = letter, answeredAt = now)
+            },
+        )
+    }
+
+    /** Closes a handed-in set and drops old answered questions. */
+    suspend fun closePart5() = update { s ->
+        s.copy(part5Session = null, part5Items = prunePart5(s.part5Items, s.answers, null))
+    }
+
     suspend fun setLevel(level: String, source: String) = update {
         it.copy(level = LevelIO(level, source, OffsetDateTime.now().toString()), levelDirty = true)
     }
@@ -222,7 +333,19 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         const val KEEP_UNFINISHED = 20  // unfinished packs kept on the phone (the stock lives on the Mac)
         const val KEEP_FINISHED = 30    // finished packs kept for rereading; older ones are dropped
 
+        const val KEEP_PART5 = 60       // unanswered Part 5 questions kept on the phone
+        const val KEEP_PART5_DONE = 40  // answered Part 5 questions kept (newest)
+
         fun unfinishedPacks(s: AppState) = s.packs.count { p -> p.questions.any { it.id !in s.answers } }
+
+        fun unansweredPart5(s: AppState) = s.available5().sumOf { p -> p.questions.count { it.id !in s.answers } }
+
+        fun prunePart5(items: List<Pack>, answers: Map<Int, String>, session: Part5Session?): List<Pack> {
+            val inSession = session?.questionIds?.toSet() ?: emptySet()
+            val done = items.filter { p -> p.questions.all { it.id in answers } && p.questions.none { it.id in inSession } }
+            val drop = done.sortedByDescending { it.id }.drop(KEEP_PART5_DONE).map { it.id }.toSet()
+            return items.filterNot { it.id in drop }
+        }
 
         /** Keep every unfinished pack and only the newest finished ones, so the state file stays small. */
         fun pruneFinished(packs: List<Pack>, answers: Map<Int, String>): List<Pack> {

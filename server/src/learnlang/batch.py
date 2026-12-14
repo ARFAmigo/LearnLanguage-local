@@ -20,7 +20,9 @@ from datetime import time as dtime
 
 from learnlang import db, enrich, repo, stock
 from learnlang.dictionary import Dictionary
+from learnlang import part5 as part5_mod
 from learnlang.generator import Generator, PackRejected, Plan
+from learnlang.part5 import Part5Generator
 from learnlang.ollama import Ollama, OllamaError
 from learnlang.levels import DEFAULT_LEVEL, shift
 from learnlang.profiles import Profile
@@ -75,6 +77,7 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
     jobs = pending_jobs(conn)
     room = stock.room(conn, profile_id)          # None = no cap
     need_packs = room is None or room >= 3      # a pack has 3 questions
+    need_part5 = (stock.room(conn, profile_id, part5=True) or 0) > 0
     packs = MAX_PER_RUN if need_packs else 0
     unenriched = len(enrich.words_to_enrich(conn, 1))
     night = in_night(now)
@@ -82,10 +85,10 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
 
     if force:
         return Decision(True, count if count is not None else 1, "手動強制執行")
-    if not need_packs and not unenriched:
+    if not need_packs and not need_part5 and not unenriched:
         return Decision(False, 0, "題庫已達上限，關係字也補完了")
     if night:
-        what = "補題到上限" if need_packs else "題庫已滿，只補關係字"
+        what = "補題到上限" if need_packs or need_part5 else "題庫已滿，只補關係字"
         return Decision(True, packs, f"夜間時段：{what}（到 06:30 為止）")
     if jobs:
         first = min(j["requested_at"] for j in jobs)
@@ -138,11 +141,19 @@ def plan_packs(conn: sqlite3.Connection, d: Dictionary, profile: Profile, n: int
         plans.append(Plan(
             core=core, review=chosen,
             genre=profile.genres[(i + rng.randrange(3)) % len(profile.genres)],
-            scene=profile.scenes[(i + rng.randrange(3)) % len(profile.scenes)],
+            scene=rng.choice(profile.scenes),
             seed=rng.randint(1, 1_000_000),
             level=level,
         ))
     return plans
+
+
+def stage(conn, profile, model, pack):
+    """Keep unreviewed text out of delivery, dictionary and review tables."""
+    kind = "part5" if pack["genre"] == "part5" else "reading"
+    key = f"candidate:{profile.id}:{kind}:{pack['slug']}"
+    payload = json.dumps({"model": model, "pack": pack}, ensure_ascii=False)
+    conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)", (key, payload, db.now_iso()))
 
 
 def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, count: int,
@@ -155,6 +166,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
     conn.commit()
     produced, rejected, notes = 0, 0, []
     relations, enriched_words = 0, 0
+    p5_made, p5_rejected = 0, 0
     t0 = time.monotonic()
     out_of_time = lambda: time.monotonic() - t0 > budget_s
     hit_limit = False
@@ -169,6 +181,28 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         if enriched_words:
             log.info("relations: %d words, %d new relations", enriched_words, relations)
 
+        # Part 5 next: fast single sentences; leave 40 % of the time for reading packs when they need filling
+        p5_room = stock.room(conn, profile.id, part5=True) or 0
+        if p5_room > 0:
+            packs_need = count > 0 and (stock.room(conn, profile.id) is None or stock.room(conn, profile.id) >= 3)
+            p5_until = t0 + budget_s * (0.6 if packs_need else 1.0)
+            p5 = Part5Generator(llm, d, profile, rng)
+            for i, plan in enumerate(plan_packs(conn, d, profile, p5_room, rng)):
+                if time.monotonic() > p5_until or (stock.room(conn, profile.id, part5=True) or 0) <= 0:
+                    break
+                kind = part5_mod.kind_for(i)
+                t = time.monotonic()
+                try:
+                    item = p5.generate_item(plan, kind, part5_mod.grammar_point_for(i // 3))
+                    with conn:
+                        stage(conn, profile, llm.model, item)
+                    p5_made += 1
+                    log.info("part5 ok: %s %s (%.0fs)", kind, plan.core, time.monotonic() - t)
+                except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question
+                    p5_rejected += 1
+                    log.info("part5 rejected: %s %s — %s (%.0fs)", kind, plan.core, e, time.monotonic() - t)
+            log.info("part5: %d made, %d rejected", p5_made, p5_rejected)
+
         for plan in plan_packs(conn, d, profile, count, rng):
             if out_of_time():
                 hit_limit = True
@@ -182,17 +216,18 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             try:
                 pack = gen.generate(plan)
                 with conn:
-                    repo.insert_pack(conn, d, profile.id, profile.lang, pack, source="llm", model=llm.model)
+                    stage(conn, profile, llm.model, pack)
                 produced += 1
                 log.info("pack ok: %s (%s, %.0fs)", plan.core, pack["slug"], time.monotonic() - t)
-            except (PackRejected, OllamaError) as e:
+            except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question
                 rejected += 1
                 notes.append(f"{plan.core}: {str(e)[:120]}")
                 log.info("pack rejected: %s — %s (%.0fs)", plan.core, e, time.monotonic() - t)
     finally:
         llm.unload()  # give the memory back right away
         summary = {"produced": produced, "rejected": rejected, "minutes": round((time.monotonic() - t0) / 60, 1),
-                   "relations": relations, "enriched_words": enriched_words, "notes": notes}
+                   "relations": relations, "enriched_words": enriched_words, "part5": p5_made,
+                   "part5_rejected": p5_rejected, "notes": notes}
         with conn:
             conn.execute("UPDATE batch_runs SET finished_at = ?, produced = ?, rejected = ?, notes = ? WHERE id = ?",
                          (db.now_iso(), produced, rejected, json.dumps(summary, ensure_ascii=False), run_id))

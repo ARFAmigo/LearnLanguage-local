@@ -1,0 +1,11 @@
+name: 討論
+description: 想同時聽好幾個 AI 的意見。只討論，不實作
+labels: ["討論"]
+body:
+  - type: textarea
+    id: question
+    attributes: { label: 問題 }
+    validations: { required: true }
+  - type: input
+    id: who
+    attributes: { label: 想問誰, description: "在第一則留言 @ 你想問的 AI，例如 `@codex`" }

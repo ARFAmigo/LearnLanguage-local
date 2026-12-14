@@ -32,3 +32,31 @@ errors = ["nuance", "contrast"]
 [qtypes.comprehension]
 label = "Part 7"
 errors = ["unsupported"]
+
+[[scenes]]
+zh = "會議安排"
+en = "meeting agendas, rescheduling and minutes"
+[[scenes]]
+zh = "人力資源"
+en = "job interviews, employee benefits and onboarding"
+[[scenes]]
+zh = "物流配送"
+en = "warehouse inventory and delayed shipments"
+[[scenes]]
+zh = "客服退換貨"
+en = "refunds, exchanges and customer complaints"
+[[scenes]]
+zh = "財務會計"
+en = "expense claims, budgets and payments"
+[[scenes]]
+zh = "飯店餐飲"
+en = "hotel check-in, restaurant reservations and catering"
+[[scenes]]
+zh = "行政維修"
+en = "office equipment and building maintenance"
+[[scenes]]
+zh = "行銷活動"
+en = "trade shows, marketing campaigns and product demonstrations"
+[[scenes]]
+zh = "社區生活"
+en = "community events, public transport and local shops"

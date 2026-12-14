@@ -41,8 +41,8 @@ import dev.learnlang.app.data.Pack
 import dev.learnlang.app.data.Question
 
 private const val BLANK = "[[B1]]"
-private val Correct = Color(0xFF2E7D32)
-private val Wrong = Color(0xFFC62828)
+private val Correct: Color @Composable get() = Ink.Review.color
+private val Wrong: Color @Composable get() = Ink.Mistake.color
 
 private val GENRES = mapOf("email" to "Email", "notice" to "公告", "chat" to "聊天")
 private val QTYPES = mapOf(
@@ -55,11 +55,14 @@ private val QTYPES = mapOf(
 fun PackListScreen(state: AppState, modifier: Modifier, onOpen: (Int) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("閱讀題包", style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Text("綜合短文", style = MaterialTheme.typography.headlineSmall)
+            Text("每篇練習填空與閱讀理解，長按生字可查詢。",style=MaterialTheme.typography.bodyMedium)
+        }
         if (state.packs.isEmpty()) {
             item { Text("還沒有題包。按右上角同步，從 Mac 下載。") }
         }
-        items(state.packs, key = { it.id }) { p ->
+        items(state.packs.sortedBy { p -> p.questions.all { it.id in state.answers } }, key = { it.id }) { p ->
             val done = p.questions.count { it.id in state.answers }
             Card(Modifier.fillMaxWidth().clickable { onOpen(p.id) }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -94,7 +97,7 @@ fun PackScreen(
             pack.title?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp)) {
                     Passage(pack, state.answers, onLongPress = { w, s -> picked = w to s })
                     Text("長按不熟的單字，可以加入待查。", style = MaterialTheme.typography.labelSmall,

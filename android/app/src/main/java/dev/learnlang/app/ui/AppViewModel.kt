@@ -7,6 +7,7 @@ import dev.learnlang.app.LearnApp
 import dev.learnlang.app.SyncScheduler
 import dev.learnlang.app.data.ApiException
 import dev.learnlang.app.data.AppState
+import dev.learnlang.app.data.answerLesson
 import dev.learnlang.app.data.DictEntry
 import dev.learnlang.app.data.Suggestion
 import dev.learnlang.app.data.Word
@@ -133,6 +134,98 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             "連不到 Mac，請確認 Tailscale 已連線"
         }
+    }
+
+    // ── Part 5 ──────────────────────────────────────────────────────────────
+
+    // ── mock test (kept in memory while it runs; a finished one is saved to the coach) ──
+    private val _mock = MutableStateFlow<MockSession?>(null)
+    val mock: StateFlow<MockSession?> = _mock.asStateFlow()
+    private val _mockOpen = MutableStateFlow(false)
+    val mockOpen: StateFlow<Boolean> = _mockOpen.asStateFlow()
+
+    fun openMock() { _mockOpen.value = true }
+    fun closeMock() { _mock.value = null; _mockOpen.value = false }
+    fun startMock(exam: dev.learnlang.app.data.MockExam) { _mock.value = MockSession(exam) }
+    fun updateMock(change: (MockSession) -> MockSession) { _mock.value = _mock.value?.let(change) }
+
+    fun finishMock() {
+        val session = _mock.value ?: return
+        if (session.phase == MockPhase.Done) return
+        val used = session.readingUsed()
+        _mock.value = session.copy(phase = MockPhase.Done, readingUsedSec = used)
+        viewModelScope.launch {
+            repo.submitMock(session.exam, session.picks, used)
+            runCatching { repo.sync() }
+        }
+    }
+
+    private val _part5Open = MutableStateFlow(false)
+    val part5Open: StateFlow<Boolean> = _part5Open.asStateFlow()
+
+    fun recordLesson(title: String, position: Int, correct: Boolean) {
+        coach { it.answerLesson(title, position, correct) }
+    }
+
+    fun coach(change: (dev.learnlang.app.data.Coach) -> dev.learnlang.app.data.Coach) =
+        viewModelScope.launch { repo.coach(change) }
+
+    fun unsure(id: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(unsure = if (id in it.unsure) it.unsure - id else it.unsure + id) }
+    }
+
+    fun report(id: Int, reason: String) = viewModelScope.launch {
+        repo.coach { it.copy(reports = it.reports + (id to reason)) }
+        sync()
+    }
+
+    fun topic(name: String) = viewModelScope.launch {
+        repo.startPart5(topic = name)
+        if (state.value.part5Session != null) _part5Open.value = true
+    }
+
+    fun openPart5() = practice(false, null)
+
+    fun practice(review: Boolean, count: Int?) = viewModelScope.launch {
+        repo.startPart5(review, count)
+        if (state.value.part5Session != null) _part5Open.value = true
+        else _notice.value = "手機上沒有 Part 5 題目了，同步後就會補上"
+    }
+
+    /** Leaves the screen; an unfinished set stays saved for later. */
+    fun leavePart5(elapsedSec: Int) = viewModelScope.launch {  // -1: time is saved by the screen itself
+        if (elapsedSec >= 0) repo.updatePart5 { it.copy(elapsedSec = elapsedSec) }
+        _part5Open.value = false
+    }
+
+    fun savePart5Time(elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(elapsedSec = elapsedSec) }
+    }
+
+    fun choosePart5(questionId: Int, letter: String, elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(draft = it.draft + (questionId to letter), elapsedSec = elapsedSec) }
+    }
+
+    fun gotoPart5(index: Int, elapsedSec: Int) = viewModelScope.launch {
+        repo.updatePart5 { it.copy(current = index, elapsedSec = elapsedSec) }
+    }
+
+    fun submitPart5(elapsedSec: Int) = viewModelScope.launch {
+        repo.submitPart5(elapsedSec)
+        runCatching { repo.sync() } // upload answers and refill questions
+    }
+
+    fun closePart5(again: Boolean) = viewModelScope.launch {
+        repo.closePart5()
+        _part5Open.value = false
+        if (again) openPart5()
+    }
+
+    fun setPart5Size(n: Int) = viewModelScope.launch { repo.setPart5Size(n) }
+
+    fun setPart5Cap(cap: Int) = viewModelScope.launch {
+        repo.setPart5Cap(cap)
+        runCatching { repo.sync() }
     }
 
     fun answer(q: Question, chosen: String) = viewModelScope.launch { repo.answerQuestion(q, chosen) }

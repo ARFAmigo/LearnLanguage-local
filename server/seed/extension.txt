@@ -1,0 +1,23 @@
+2|餐廳訂位|How many people should I reserve a table for?
+How many people should I reserve a table for?|At the front entrance.|There will be six of us.|Just before noon.|B|How many people 問人數。六人用餐，另外兩個回答是地點和時間。
+2|文件交接|Where should I leave these signed forms?
+Where should I leave these signed forms?|At the security desk.|The manager signed them.|Before the office closes.|A|Where 問放在哪裡，答案是警衛櫃台。
+2|設備借用|Could I borrow your charger for a few minutes?
+Could I borrow your charger for a few minutes?|The fee was reduced.|The meeting ended early.|Sure, it's in my bag.|C|borrow 是借用，對方同意並告知充電器的位置。fee 指費用，與充電器無關。
+3|行程協調|Did you book the train tickets for our client visit on Thursday?~I was about to, but our client moved the appointment from ten to nine. The first train gets in at nine fifteen.~Let's drive instead. We can use the company car if we reserve it today.~Good idea. I'll call the office manager now. Can you print the directions?~Of course. I'll bring them to your desk this afternoon.
+Why are the speakers traveling?|To visit a customer|To attend a job fair|To collect a vehicle|To meet new employees|A|client visit 表示拜訪客戶，customer 是 client 的近義詞。
+Why will they avoid taking the train?|Their tickets expired|The fare increased|They would arrive too late|The station is closed|C|約定時間改成九點，第一班火車九點十五分才到。
+What does the woman say she will do now?|Print directions|Contact the office manager|Visit the station|Reschedule the meeting|B|女方說會立刻打電話給辦公室主管，列印路線是請男方做的事。
+4|社區公告|This is a reminder for everyone registered for Saturday's neighborhood cleanup. We originally planned to meet outside the school, but the parking lot there is being repaired. Please gather at the main entrance to the public library at eight instead. Our team will provide gloves and trash bags. Please bring your own drinking water. After the cleanup, join us at the community center for a free lunch.
+What event is being discussed?|A book sale|A volunteer cleanup|A school concert|A cooking class|B|neighborhood cleanup 指社區清潔活動。
+Where should participants meet?|At the school|At the community center|At a parking lot|At the library entrance|D|原集合地點因修繕取消，改在公共圖書館正門。
+What should participants bring?|Drinking water|Gloves|Trash bags|Lunch|A|飲用水需自備，手套、垃圾袋和午餐由主辦方提供。
+6|帳務提醒|Dear suppliers,~Starting next month, all invoices must be [1] through our online portal. We will no longer accept paper copies. This change will help our team process payments more [2].~To sign in, use the email address you provided when you registered. [3] A link to reset it will be sent to that address.~Please contact our support team [4] you need help accessing the portal.
+[1]|submit|submitting|submitted|submits|C|發票是被提交的文件，must be 後面接過去分詞。
+[2]|efficiently|efficient|efficiency|efficiencies|A|空格要修飾處理款項的動作 process，用副詞 efficiently。
+[3]|Our office has moved downtown.|If you forget your password, select Forgot Password.|All payments are due on Friday.|The portal is available in three languages.|B|下一句 reset it 指重設密碼，只有這句提供 password 作為先行詞。
+[4]|during|despite|because of|if|D|後面是完整子句，以 if 表示如果需要協助。
+7|雙篇 · 教室預約|Room directory~Maple: 12 seats, projector included.~Cedar: 20 seats, projector included.~Birch: 30 seats, no projector.~Portable projectors are unavailable this week.~~Message from Diana~Our Friday workshop now has 18 participants instead of 10. The instructor will show a video, so we need a room with a projector. Please cancel our Maple reservation and book a suitable replacement for this Friday. Send me the updated room number before noon today.
+What has changed about the workshop?|The instructor|The start time|The number of participants|The subject|C|參加人數從十位增為十八位。
+Which room meets both requirements?|Maple|Cedar|Birch|None of the rooms|B|需要十八個座位和投影機。Maple 太小，Birch 沒有投影機，只有 Cedar 符合。
+What does Diana request before noon?|A list of names|A copy of the video|A new workshop date|The updated room number|D|最後一句要求今天中午前告知新教室號碼。

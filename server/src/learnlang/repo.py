@@ -85,8 +85,9 @@ def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: 
         return False
     now = db.now_iso()
     edge_source = "manual" if source == "manual" else "llm"
-    for w in [pack["core_word"], *pack.get("review_words", [])]:
-        ensure_word(conn, d, lang, w)
+    for w in [pack.get("core_word"), *pack.get("review_words", [])]:
+        if w:
+            ensure_word(conn, d, lang, w)
     pack_id = conn.execute(
         """INSERT INTO packs (slug, profile, genre, scene, core_word, level, title, passage, source, model, status,
                                created_at)
