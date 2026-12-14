@@ -81,7 +81,7 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
     need_part5 = _part5_room(conn, profile_id) > 0
     packs = MAX_PER_RUN if need_packs else 0
     unenriched = len(enrich.words_to_enrich(conn, 1))
-    untranslated = len(part5_mod.untranslated(conn, 1))
+    untranslated = len(part5_mod.untranslated(conn, 1)) + len(part5_mod.drafts(conn, 1))
     night = in_night(now)
     memory_ok = free_pct is not None and free_pct >= MIN_FREE_PCT
 
@@ -158,6 +158,7 @@ def stage(conn, profile, model, pack):
     conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)", (key, payload, db.now_iso()))
 
 
+VET_PER_RUN = 400          # old Part 5 drafts checked per night (about 3 s each)
 TRANSLATE_PER_RUN = 300   # about 3 s each with the 7B model
 PART5_NO_CAP_PLANS = 400   # "no cap": plan this many a night; the time budget stops earlier anyway
 
@@ -180,6 +181,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
     relations, enriched_words = 0, 0
     p5_made, p5_rejected = 0, 0
     translated = 0
+    vetted, dropped = 0, 0
     t0 = time.monotonic()
     out_of_time = lambda: time.monotonic() - t0 > budget_s
     hit_limit = False
@@ -193,6 +195,28 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             enriched_words += 1
         if enriched_words:
             log.info("relations: %d words, %d new relations", enriched_words, relations)
+
+        # Part 5 drafts made before automatic publishing (#14): the same checks as new items, then publish
+        vet_until = time.monotonic() + budget_s * 0.25
+        families = part5_mod.load_families(profile.id)
+        for key, model, pack in part5_mod.drafts(conn, VET_PER_RUN):
+            if time.monotonic() > vet_until or out_of_time():
+                break
+            reason = part5_mod.vet(llm, pack, families)
+            with conn:
+                conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+            if reason is None:
+                try:
+                    with conn:   # its own transaction: a duplicate rolls back the whole pack
+                        repo.insert_pack(conn, d, profile.id, "en", pack, source="llm", model=model)
+                    vetted += 1
+                except sqlite3.IntegrityError:   # the same question is already published
+                    dropped += 1
+            else:
+                dropped += 1
+                log.info("draft dropped (%s): %s", reason, pack["questions"][0]["stem"])
+        if vetted or dropped:
+            log.info("part5 drafts: %d published, %d dropped", vetted, dropped)
 
         # Chinese for questions made before translations existed (#11): at most a fifth of the night
         tr_until = time.monotonic() + budget_s * 0.2
@@ -217,15 +241,20 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
                 cores = part5_mod.pick_cores(p5.families, len(p5_plans), part5_mod.used_cores(conn), rng,
                                              part5_mod.looked_up(conn))
                 p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, p5.assign(cores))]
+            grammar_n = rng.randrange(len(part5_mod.GRAMMAR_ORDER))   # every grammar point gets its turn
             for i, plan in enumerate(p5_plans):
                 if time.monotonic() > p5_until or _part5_room(conn, profile.id) <= 0:
                     break
                 kind = part5_mod.kind_for(i)
                 t = time.monotonic()
                 try:
-                    item = p5.generate_item(plan, kind, part5_mod.grammar_point_for(i // 3))
+                    point = part5_mod.grammar_point_for(grammar_n)
+                    if kind == "grammar":
+                        grammar_n += 1
+                    item = p5.generate_item(plan, kind, point)
+                    # passed the automatic checks (blind solve, single answer, length, leaks): publish (#14)
                     with conn:
-                        stage(conn, profile, llm.model, item)
+                        repo.insert_pack(conn, d, profile.id, "en", item, source="llm", model=llm.model)
                     p5_made += 1
                     log.info("part5 ok: %s %s (%.0fs)", kind, plan.core, time.monotonic() - t)
                 except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question
@@ -257,7 +286,8 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         llm.unload()  # give the memory back right away
         summary = {"produced": produced, "rejected": rejected, "minutes": round((time.monotonic() - t0) / 60, 1),
                    "relations": relations, "enriched_words": enriched_words, "part5": p5_made,
-                   "part5_rejected": p5_rejected, "translated": translated, "notes": notes}
+                   "part5_rejected": p5_rejected, "translated": translated, "drafts_published": vetted,
+                   "drafts_dropped": dropped, "notes": notes}
         with conn:
             conn.execute("UPDATE batch_runs SET finished_at = ?, produced = ?, rejected = ?, notes = ? WHERE id = ?",
                          (db.now_iso(), produced, rejected, json.dumps(summary, ensure_ascii=False), run_id))

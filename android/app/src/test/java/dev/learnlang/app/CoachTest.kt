@@ -80,4 +80,15 @@ class CoachTest {
         // only the weak skill is left: it fills the set
         assertEquals(listOf(1, 2, 3), mixBySkill(listOf(1, 2, 3), skill, weakFirst, 5))
     }
+
+    @Test fun shortHandWrittenQuestionsComeLast() {
+        val long = "Because the shipment was delayed, the manager decided to ____ the order until the supplier confirms."
+        val items = (1..4).map {
+            Pack(it, "p$it", "en-toeic", "part5", title = "文法", passage = "",
+                 questions = listOf(Question(it, 1, "form_cloze", if (it <= 2) "Send it ____ Friday." else long,
+                                             emptyList(), "A", "")))
+        }
+        assertTrue(isShortStem("The hotel can ____ a taxi for you.") && !isShortStem(long))
+        assertEquals(setOf(3, 4), AppState(part5Items = items).practiceIds(false, 2).toSet())
+    }
 }

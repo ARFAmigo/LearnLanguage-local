@@ -9,7 +9,7 @@ from learnlang import db, repo, stock
 from learnlang.dictionary import Dictionary
 from learnlang.generator import BlindOut, FormQOut, PackRejected, Plan
 from learnlang.ollama import OllamaError
-from learnlang.part5 import double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut, kind_for
+from learnlang.part5 import FitOut, double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut, kind_for
 from learnlang.profiles import load_profile
 from learnlang.validate import LETTERS
 
@@ -26,7 +26,7 @@ class FakeLLM:
 
     def ask(self, out, system, user, temperature, seed=None, retries=1):
         if out is VocabStemOut:
-            return VocabStemOut(stem="The client asked us to ____ the revised terms before Friday.",
+            return VocabStemOut(stem="Before the meeting ends, the client asked us to ____ the revised terms of the supply contract.",
                                 correct="approve", alt_1="oppose", alt_2="approval", alt_3="discuss",
                                 alt_4="ignore", alt_5="xqzv")
         if out is VocabExplainOut:
@@ -35,10 +35,14 @@ class FakeLLM:
                                    reason_2_zh=f"{b} 意思不對", reason_3_zh=f"{c} 意思不對")
         if out is GrammarOut:
             c, *wrong = self.grammar_options
-            return GrammarOut(stem="Please submit the report ____ Friday.", verb="", correct=c,
+            return GrammarOut(stem="Because the auditors arrive next week, please submit the quarterly report ____ Friday.", verb="", correct=c,
                               explanation_zh="by 表示期限，在某時間之前完成，所以選 by。", d1_text=wrong[0],
                               d1_reason_zh="不表示期限", d2_text=wrong[1], d2_reason_zh="不表示期限",
                               d3_text=wrong[2], d3_reason_zh="不表示期限")
+        if out is FitOut:   # the single-answer check: only the right option works
+            options = dict(re.findall(r"^([ABCD])\. (.+)$", user, re.MULTILINE))
+            return FitOut(check_a="", check_b="", check_c="", check_d="",
+                          fits=[l for l, t in options.items() if t == self.correct])
         if out is BlindOut:
             options = dict(re.findall(r"^([ABCD])\. (.+)$", user, re.MULTILINE))
             return BlindOut(reasoning="clue", answer=next(l for l, t in options.items() if t == self.correct))
@@ -160,14 +164,14 @@ def test_review_gate(tmp_path, d):
 
 def test_base_verb_explanation_cannot_teach_past_tense(d):
     g = Part5Generator(FakeLLM("implement"), d, load_profile("en-toeic"), random.Random(1))
-    q = dict(stem="We decided to ____ the plan.", qtype="form_cloze", answer="A",
+    q = dict(stem="After a long discussion, we decided to ____ the plan in every regional office.", qtype="form_cloze", answer="A",
              options=[dict(text=w) for w in ("implement","implements","implemented","implementing")],
              explanation_zh="implement 是正確的過去式。")
     assert g._blind_ok(q, None)
     assert "原形" in q["explanation_zh"] and "過去式" not in q["explanation_zh"]
-    q["stem"] = "We decided to **____** the plan."
+    q["stem"] = "After a long discussion, we decided to **____** the plan in every regional office."
     assert not g._blind_ok(q, None)
-    q.update(stem="We decided to ____ the plan.", explanation_zh="implement 是正確的過去式。")
+    q.update(stem="After a long discussion, we decided to ____ the plan in every regional office.", explanation_zh="implement 是正確的過去式。")
     q["options"][1]["text"] = "will implement"
     assert not g._blind_ok(q, None)
 
@@ -242,11 +246,11 @@ def test_family_question_rejects_a_leaking_stem(d):
     options = probe.family_options("succeed")
     adverb = next(w for w in options if w.endswith("ly"))
     order = [adverb] + [w for w in options if w != adverb]
-    good = Part5Generator(FamilyLLM("The team has ____ completed the audit.", order), d, profile, random.Random(1))
+    good = Part5Generator(FamilyLLM("Thanks to careful planning, the team has ____ completed the annual audit of all branches.", order), d, profile, random.Random(1))
     item = good.generate_item(plan("succeed"), "form")
     q = item["questions"][0]
     assert item["title"] == "詞性" and {o["text"] for o in q["options"]} == set(options)
-    leaking = Part5Generator(FamilyLLM("Our success shows the team has ____ completed the audit.", order),
+    leaking = Part5Generator(FamilyLLM("Our success shows that the team has ____ completed the annual audit of all branches.", order),
                              d, profile, random.Random(1))
     with pytest.raises(PackRejected):
         leaking.generate_item(plan("succeed"), "form")
@@ -255,7 +259,7 @@ def test_family_question_rejects_a_leaking_stem(d):
 def test_word_form_slots_get_families_that_can_make_one(d):
     from learnlang.part5 import kind_for
     g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(1))
-    cores = ["invoice", "agenda", "budget", "succeed", "accept"]   # kind_for: form, vocab, grammar, form, vocab
+    cores = ["invoice", "agenda", "budget", "succeed", "accept"]
     out = g.assign(cores)
     assert sorted(out) == sorted(cores)
     assert all(g.family_options(w) for i, w in enumerate(out) if kind_for(i) == "form")
@@ -302,6 +306,7 @@ def test_translate_keeps_only_chinese():
     assert translate(_Translator("We value equality at work."), "x") == ""   # not Chinese
     assert translate(_Translator(None), "x") == ""                            # model failed
     assert translate(_Translator("市場團隊需要準備プレゼンテーション資料"), "x") == ""  # Japanese slipped in
+    assert translate(_Translator("在 TRADE SHOW 上，我們將展示新產品。"), "x") == ""      # English left in
 
 
 def test_drafts_get_translations(tmp_path):
@@ -317,3 +322,49 @@ def test_drafts_get_translations(tmp_path):
         assert kind == "draft" and part5.full_sentence(row) == "Please submit it by Friday."
         part5.save_translation(conn, kind, ref, "請在週五前交。")
     assert part5.untranslated(conn, 5) == []
+
+
+
+def test_short_sentences_and_second_answers_are_rejected(d):
+    from learnlang.part5 import single_answer, vet, word_count
+    g = Part5Generator(FakeLLM("approve"), d, load_profile("en-toeic"), random.Random(1))
+    assert word_count("The hotel can ____ a taxi for you.") == 8
+    assert not g._blind_ok({"stem": "The hotel can ____ a taxi for you.", "options": [], "answer": "A"}, None)
+
+    class Both:   # the model says B also works
+        def ask(self, out, *a, **k):
+            return FitOut(check_a="", check_b="", check_c="", check_d="", fits=["A", "B"])
+    q = {"stem": "Because the weather was bad, the organizers decided to ____ the outdoor event until next month.",
+         "answer": "A", "options": [{"text": t} for t in ("postpone", "delay", "attend", "cancel")]}
+    assert not single_answer(Both(), q)
+    pack = {"core_word": "postpone", "questions": [q]}
+    assert vet(Both(), pack, []) == "second answer"
+
+    class Neither:   # the model says not even the key works
+        def ask(self, out, *a, **k):
+            return FitOut(check_a="", check_b="", check_c="", check_d="", fits=[])
+    assert vet(Neither(), pack, []) == "second answer"
+    assert vet(FakeLLM("postpone"), pack, []) is None
+    assert vet(FakeLLM("postpone"), {"questions": [dict(q, stem="We will ____ it soon.")]}, []) == "too short"
+
+
+def test_batch_publishes_good_drafts_and_drops_bad_ones(tmp_path, d, monkeypatch):
+    from learnlang import batch
+    conn = db.connect(tmp_path / "app.sqlite")
+    profile = load_profile("en-toeic")
+    g = Part5Generator(FakeLLM("by"), d, profile, random.Random(1))
+    good = g.generate_item(plan(), "grammar")
+    short = g.generate_item(plan(), "grammar")
+    short["questions"][0]["stem"] = "Send it ____ Friday."
+    with conn:
+        batch.stage(conn, profile, "fake", good)
+        batch.stage(conn, profile, "fake", short)
+        conn.execute("UPDATE words SET enriched = 1")
+    monkeypatch.setattr(batch, "_part5_room", lambda *a: 0)          # no new Part 5 tonight
+    monkeypatch.setattr(batch, "plan_packs", lambda *a, **k: [])
+    llm = FakeLLM("by")
+    llm.unload = lambda: None
+    summary = batch.run(conn, d, profile, llm, 0, random.Random(0), budget_s=600)
+    assert summary["drafts_published"] == 1 and summary["drafts_dropped"] == 1
+    assert stock.unanswered(conn, profile.id, part5=True) == 1
+    assert not conn.execute("SELECT 1 FROM settings WHERE key GLOB 'candidate:*:part5:*'").fetchone()

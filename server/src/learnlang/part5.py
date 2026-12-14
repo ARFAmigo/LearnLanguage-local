@@ -32,7 +32,8 @@ log = logging.getLogger(__name__)
 
 GENRE = "part5"
 KIND_LABELS = {"form": "詞性", "vocab": "詞彙", "grammar": "文法"}
-ROTATION = ("form", "vocab", "grammar", "form", "vocab", "grammar", "form", "grammar", "vocab", "form")
+# about 4 vocabulary : 3 word form : 3 grammar in every ten, close to the real test (#14)
+ROTATION = ("vocab", "form", "grammar", "vocab", "form", "grammar", "vocab", "form", "grammar", "vocab")
 
 PREPOSITIONS = set("""in on at by for with from to of about during until since within between among through
     despite without before after under over throughout against toward towards upon into beyond regarding
@@ -54,8 +55,30 @@ GRAMMAR_POINTS = {
     "pronoun": ("a personal pronoun in the right case (e.g. he / him / his / himself)", PRONOUNS),
     "tense": ("the right verb tense or form of one common verb (e.g. completed / has completed / will complete / "
               "completing)", None),
+    "agreement": ("subject-verb agreement: the verb form that matches a subject separated from it by a phrase "
+                  "(e.g. The list of applicants ____ reviewed: is / are / being / have been)", None),
+    "gerund": ("a gerund or an infinitive after a verb, adjective or preposition (e.g. look forward to ____: "
+               "meeting / meet / met / be meeting)", None),
+    "passive": ("active or passive voice of one verb (e.g. The contract ____ by both parties: was signed / "
+                "signed / has signed / signing)", None),
+    "comparative": ("a comparative or superlative form of one adjective or adverb (e.g. higher / highest / "
+                    "high / more highly)", None),
+    "conditional": ("the verb form in a conditional sentence, including an inverted one (e.g. Should you ____ "
+                    "any questions / Had we ____ earlier)", None),
 }
-GRAMMAR_ORDER = ("preposition", "tense", "conjunction", "pronoun", "relative", "tense", "preposition", "conjunction")
+# verb-form points fill `verb` with the base word (an adjective for comparative)
+_FORM_POINTS = {"tense", "agreement", "gerund", "passive", "comparative", "conditional"}
+GRAMMAR_ORDER = ("tense", "preposition", "conjunction", "agreement", "pronoun", "gerund", "relative", "passive",
+                 "comparative", "conditional")
+
+# real Part 5 sentences are one longer business sentence, often with a clause or phrase (#14)
+LENGTH_RULE = (" The sentence must be 14 to 25 words long and read like a real business sentence, usually with a "
+               "clause or a phrase (for example 'Due to ..., ...', '..., which ...', 'Before ..., ...').")
+MIN_WORDS = 12
+
+
+def word_count(stem: str) -> int:
+    return len(stem.replace(BLANK_STEM, " x ").split())
 
 _SIMILAR = (
     {"about", "regarding", "concerning"}, {"toward", "towards"},
@@ -248,6 +271,9 @@ class Part5Generator(Generator):
         }
 
     def _blind_ok(self, q: dict, context: str | None) -> bool:
+        if word_count(q["stem"]) < MIN_WORDS:
+            log.info("too short for Part 5 (%d words): %s", word_count(q["stem"]), q["stem"])
+            return False
         # Catch a second sentence without splitting common titles or initials.
         stem = re.sub(r"\b(?:Mr|Mrs|Ms|Dr|[A-Z])\.", "", q["stem"])
         if re.search(r"[.!?]\s+[A-Z]", stem):
@@ -275,7 +301,11 @@ class Part5Generator(Generator):
                     for opt in options:
                         if opt["text"].lower() != correct:
                             opt["reason_zh"] = f"{opt['text']} 並非原形，這裡需要 {correct}。"
-        return super()._blind_ok(q, context)
+        return super()._blind_ok(q, context) and self.single_answer(q)
+
+    def single_answer(self, q: dict) -> bool:
+        """Asks the model to try every option in the blank; another option that also works means two answers."""
+        return single_answer(self.llm, q)
 
     # ── word form (word family) ─────────────────────────────────────────────
 
@@ -324,7 +354,7 @@ class Part5Generator(Generator):
             "Do not use any of the four words, or another word from their family, anywhere else in the sentence.\n"
             'Put the right one in correct and the other three in d1_text, d2_text, d3_text, all with error_type '
             '"form", each with a reason.\n'
-            f"Setting of the sentence: {plan.scene.en}."
+            f"Setting of the sentence: {plan.scene.en}." + LENGTH_RULE
         )
         family = family_of(plan.core, self.families)
 
@@ -360,7 +390,7 @@ class Part5Generator(Generator):
             "use the form the sentence needs.\n"
             f"Write a new business sentence (setting: {plan.scene.en}) with one blank ____ where the meaning "
             "clearly calls for this word. Fields: stem = the sentence with ____, correct = the word as it fills "
-            "the blank, alt_1..alt_5 = plausible-looking wrong words (not synonyms)."
+            "the blank, alt_1..alt_5 = plausible-looking wrong words (not synonyms)." + LENGTH_RULE
         )
         for attempt in range(3):
             self._check_time()
@@ -464,7 +494,9 @@ class Part5Generator(Generator):
             f"Write a new business sentence (setting: {plan.scene.en}) with one blank ____. Exactly one option "
             "is grammatically correct; the three wrong options are the same kind of word (or other forms of the "
             "same verb) and are clearly wrong in standard English."
-            + (" Fill in the field verb with the base verb." if point == "tense" else
+            + LENGTH_RULE
+            + (" Fill in the field verb with the base word (the verb, or the adjective/adverb for a comparison)."
+               if point in _FORM_POINTS else
                " Leave verb empty. All four options (the answer and the three wrong ones) must be taken from this "
                "list: " + ", ".join(sorted(allowed)) + ".")
         )
@@ -489,8 +521,11 @@ class Part5Generator(Generator):
                 if not verb or self.d.lookup(verb).lemma is None:
                     return None
                 def has_verb(t: str) -> bool:
-                    return any(w.lower() == verb or (self.d.lemma_of(w) or "").lower() == verb
-                               for w in re.findall(r"[A-Za-z]+", t))
+                    words = re.findall(r"[A-Za-z]+", t)
+                    if point == "comparative":   # higher / more efficiently: the base word inside the option
+                        return any(verb[:max(3, len(verb) - 2)] in w.lower() for w in words) or t.lower() in {
+                            "better", "best", "worse", "worst", "more", "most", "less", "least"}
+                    return any(w.lower() == verb or (self.d.lemma_of(w) or "").lower() == verb for w in words)
                 if not all(has_verb(t) for t in texts):
                     log.info("tense options are not forms of %s: %s", verb, texts)
                     return None
@@ -513,6 +548,67 @@ def kind_for(i: int) -> str:
 
 def grammar_point_for(i: int) -> str:
     return GRAMMAR_ORDER[i % len(GRAMMAR_ORDER)]
+
+
+# ── stricter automatic review (#14) ─────────────────────────────────────────
+
+FIT_SYSTEM = ("You are a strict TOEIC test editor checking that a question has only one correct answer. "
+              "Reply with JSON only.")
+
+
+class FitOut(BaseModel):
+    check_a: str = Field(max_length=200, description="Sentence with option A in the blank: works or not, and why")
+    check_b: str = Field(max_length=200, description="Same for option B")
+    check_c: str = Field(max_length=200, description="Same for option C")
+    check_d: str = Field(max_length=200, description="Same for option D")
+    fits: list[Literal["A", "B", "C", "D"]] = Field(
+        description="Every letter whose sentence is grammatical AND makes sense in business English")
+
+
+def single_answer(llm, q: dict) -> bool:
+    """True when the model finds no option besides the answer that also works in the blank."""
+    listed = "\n".join(f"{'ABCD'[i]}. {o['text']}" for i, o in enumerate(q["options"]))
+    prompt = (f"Sentence: {q['stem']}\nOptions:\n{listed}\n"
+              "Put each option into the blank ____ and judge the whole sentence: is it grammatical and does it "
+              "make sense in business English? Be strict: count an option as working if a careful native "
+              "editor would accept it. List every working letter in fits.")
+    try:
+        out = llm.ask(FitOut, FIT_SYSTEM, prompt, temperature=0, seed=0)
+    except OllamaError:
+        return False
+    others = set(out.fits) - {q["answer"]}
+    if others:
+        log.info("second answer %s: %s", sorted(others), q["stem"])
+    if q["answer"] not in out.fits:   # the key itself does not read right ("the product's competitive")
+        log.info("answer %s does not fit: %s", q["answer"], q["stem"])
+    return not others and q["answer"] in out.fits
+
+
+def drafts(conn, limit: int) -> list[tuple[str, str, dict]]:
+    """Part 5 drafts waiting from before automatic publishing: (settings key, model, pack)."""
+    rows = conn.execute("SELECT key, value_json FROM settings WHERE key GLOB 'candidate:*:part5:*' "
+                        "ORDER BY updated_at LIMIT ?", (limit,)).fetchall()
+    out = []
+    for key, raw in rows:
+        data = json.loads(raw)
+        out.append((key, data.get("model") or "", data["pack"]))
+    return out
+
+
+def vet(llm, pack: dict, families: list[list[str]]) -> str | None:
+    """The checks a new item passes, for a draft made before them: None = publish, otherwise the reason."""
+    q = pack["questions"][0]
+    answer = q["options"]["ABCD".index(q["answer"])]["text"]
+    if word_count(q["stem"]) < MIN_WORDS:
+        return "too short"
+    core = pack.get("core_word")
+    if core and leaks(q["stem"], answer, family_of(core, families)):
+        return "leaks the answer"
+    if echoes(q["stem"], answer) or double_determiner(q["stem"], answer):
+        return "word next to the blank"
+    if not single_answer(llm, q):
+        return "second answer"
+    return None
 
 
 # ── Chinese for the answer page (#11) ───────────────────────────────────────
@@ -544,7 +640,8 @@ def translate(llm, sentence: str) -> str:
         text = zh(out.zh)
         latin = len(re.findall(r"[A-Za-z]", text))
         kana = re.search(r"[\u3040-\u30ff]", text)   # the 7B model sometimes slips into Japanese
-        if len(_CJK_RE.findall(text)) >= 4 and latin <= len(text) // 3 and not kana:
+        shouted = re.search(r"[A-Z]{4,}", text)         # an English word left untranslated ("TRADE SHOW")
+        if len(_CJK_RE.findall(text)) >= 4 and latin <= len(text) // 3 and not kana and not shouted:
             return text
     return ""
 
