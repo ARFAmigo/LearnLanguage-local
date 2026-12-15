@@ -15,6 +15,9 @@ from learnlang import db
 from learnlang.ollama import OllamaError
 
 PARTS = (2, 3, 4, 6, 7)
+SETS_PER_NIGHT = 3    # #27: new sets a part may publish in one night
+TRIES_PER_NIGHT = 6   # attempts a part may make in one night
+NIGHT_SECONDS = 2400  # time for sets a night; the rest of the night goes to Part 5, passages and translations
 
 
 class Script(BaseModel):
@@ -87,12 +90,27 @@ def validate(item):
                         raise ValueError("numeric clue in another question")
 
 
-def generate(llm, part, scene, rng, expired):
+def _asker(llm, rng, expired):
     def ask(cls, prompt):
         if expired():
             raise ValueError("time limit")
         return llm.ask(cls, "Create original TOEIC practice. Return exactly the requested fields.",
                        prompt, 0.5 if cls != Pick else 0, seed=rng.randrange(1000000), retries=0)
+    return ask
+
+
+def blind_check(ask, item, q):
+    """The model answers the question again with the choices in two orders; both must give the key."""
+    for options in (q["choices"], q["choices"][::-1]):
+        listing = "\n".join(f"{k}. {v}" for k,v in zip("ABCD", options))
+        context = "" if item["part"] == 2 else item["passage"]
+        pick = ask(Pick, f"Answer with just A, B, C, D or X if ambiguous. Choose the best response.\n{context}\n{q['text']}\n{listing}")
+        if pick.answer.strip() != "ABCD"[options.index(q["choices"]["ABCD".index(q["key"])])]:
+            raise ValueError("blind check")
+
+
+def generate(llm, part, scene, rng, expired):
+    ask = _asker(llm, rng, expired)
 
     task = {
         2: "One natural spoken question of 6 to 14 words asking when or where. Only that single question.",
@@ -135,12 +153,7 @@ def generate(llm, part, scene, rng, expired):
     item = dict(part=part, passage=text, title=scene.zh, questions=qs)
     validate(item)
     for q in qs:
-        for options in (q["choices"], q["choices"][::-1]):
-            listing = "\n".join(f"{k}. {v}" for k,v in zip("ABCD", options))
-            context = "" if part == 2 else text
-            pick = ask(Pick, f"Answer with just A, B, C, D or X if ambiguous. Choose the best response.\n{context}\n{q['text']}\n{listing}")
-            if pick.answer.strip() != "ABCD"[options.index(q["choices"]["ABCD".index(q["key"])])]:
-                raise ValueError("blind check")
+        blind_check(ask, item, q)
         if part == 2:
             continue
         correct = q["choices"]["ABCD".index(q["key"])]
@@ -150,9 +163,13 @@ def generate(llm, part, scene, rng, expired):
     return item
 
 
+def _token(item):
+    return sha256(item["passage"].lower().encode()).hexdigest()[:24]
+
+
 def stage(conn, profile, item, model):
     validate(item)
-    token = sha256(item["passage"].lower().encode()).hexdigest()[:24]
+    token = _token(item)
     if conn.execute("SELECT 1 FROM settings WHERE key=?", (f"resolved:{profile}:{token}",)).fetchone():
         return False
     key = f"candidate:{profile}:set{item['part']}:{token}"
@@ -161,23 +178,39 @@ def stage(conn, profile, item, model):
                         (key, value, db.now_iso())).rowcount == 1
 
 
-def refill(conn, profile, llm, rng, expired):
-    for part in PARTS:
-        if expired():
-            break
-        key = f"refill:{profile.id}:{date.today()}:{part}"
-        count = conn.execute("SELECT count(*) FROM settings WHERE key GLOB ?",
-                             (f"candidate:{profile.id}:set{part}:*",)).fetchone()[0]
-        if count >= 5 or conn.execute("SELECT 1 FROM settings WHERE key=?", (key,)).fetchone():
-            continue
-        try:
-            item = generate(llm, part, rng.choice(profile.scenes), rng, expired)
-            outcome = "pending" if stage(conn, profile.id, item, llm.model) else "duplicate"
-        except (OllamaError, ValueError) as e:
-            outcome = "blind" if str(e) == "blind check" else "invalid"
-        with conn:
-            conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
-                         (key, json.dumps(outcome), db.now_iso()))
+AUDIO_ERRORS = (ValueError, OSError, subprocess.SubprocessError, wave.Error)
+
+
+def refill(conn, profile, llm, rng, expired, directory):
+    """Night run for Parts 2-7 sets (#27): take turns between parts, up to TRIES_PER_NIGHT attempts and
+    SETS_PER_NIGHT published sets per part. A set that passes every check is published straight away."""
+    today = date.today()
+
+    def outcomes(part):
+        return [json.loads(r[0]) for r in conn.execute(
+            "SELECT value_json FROM settings WHERE key GLOB ?", (f"refill:{profile.id}:{today}:{part}*",))]
+
+    for _ in range(TRIES_PER_NIGHT):
+        for part in PARTS:
+            if expired():
+                return
+            done = outcomes(part)
+            if len(done) >= TRIES_PER_NIGHT or done.count("published") >= SETS_PER_NIGHT:
+                continue
+            try:
+                item = generate(llm, part, rng.choice(profile.scenes), rng, expired)
+                outcome = "published" if publish_checked(conn, profile.id, item, directory, llm.model) else "duplicate"
+            except OllamaError:
+                outcome = "invalid"
+            except ValueError as e:
+                if str(e) == "time limit":
+                    return
+                outcome = "blind" if str(e) == "blind check" else "invalid"
+            except AUDIO_ERRORS:
+                outcome = "audio"
+            with conn:
+                conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
+                             (f"refill:{profile.id}:{today}:{part}:{len(done):02d}", json.dumps(outcome), db.now_iso()))
 
 
 def synthesize(item, path: Path):
@@ -232,3 +265,57 @@ def publish(conn, profile, item, directory, source):
     key = f"release:{profile}:{ident:08d}"
     conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES(?,?,?)",
                  (key,json.dumps(dict(item,id=ident,source=source),ensure_ascii=False),db.now_iso()))
+
+
+def publish_checked(conn, profile, item, directory, model):
+    """Publish a set that passed every automatic check, without waiting for review (#27).
+    False when the same passage was published or turned down before."""
+    validate(item)
+    token = _token(item)
+    if conn.execute("SELECT 1 FROM settings WHERE key=?", (f"resolved:{profile}:{token}",)).fetchone():
+        return False
+    with conn:
+        conn.execute("INSERT INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
+                     (f"resolved:{profile}:{token}", "true", db.now_iso()))
+        publish(conn, profile, item, directory, model)
+    return True
+
+
+def publish_staged(conn, profile, llm, rng, expired, directory):
+    """Drafts staged for review before #27: check them again (format and the blind check),
+    publish the ones that pass and turn down the rest. Returns (published, rejected)."""
+    ask = _asker(llm, rng, expired)
+    published = rejected = 0
+    for key, raw in conn.execute("SELECT key,value_json FROM settings WHERE key GLOB ? ORDER BY key",
+                                 (f"candidate:{profile}:set*",)).fetchall():
+        if expired():
+            break
+        candidate = json.loads(raw)
+        item = candidate["exercise"]
+        try:
+            validate(item)
+            for q in item["questions"]:
+                blind_check(ask, item, q)
+            ok = True
+        except ValueError as e:
+            if str(e) == "time limit":
+                break
+            ok = False
+        except OllamaError:
+            break
+        try:
+            with conn:
+                if not conn.execute("DELETE FROM settings WHERE key=? AND value_json=?", (key, raw)).rowcount:
+                    continue
+                token = key.split(":")[-1]
+                seen = conn.execute("SELECT 1 FROM settings WHERE key=?", (f"resolved:{profile}:{token}",)).fetchone()
+                conn.execute("INSERT OR REPLACE INTO settings(key,value_json,updated_at) VALUES (?,?,?)",
+                             (f"resolved:{profile}:{token}", json.dumps(ok and not seen), db.now_iso()))
+                if ok and not seen:
+                    publish(conn, profile, item, directory, candidate["model"])
+        except AUDIO_ERRORS:
+            continue  # no audio this time: the draft stays and is tried again next night
+        published += ok and not seen
+        rejected += not (ok and not seen)
+    return published, rejected
+
