@@ -18,7 +18,8 @@ import dev.learnlang.app.data.*
 internal val recordings = listOf(R.raw.set_0, R.raw.set_1, R.raw.set_2, R.raw.set_3, R.raw.set_4, R.raw.set_5)
 
 @Composable
-fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: String?, openWriting: () -> Unit, consumed: () -> Unit) {
+fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: String?, openWriting: () -> Unit, consumed: () -> Unit,
+              zh: Map<String, String> = emptyMap(), openWord: (String) -> Unit = {}) {
     val context = LocalContext.current
     val bank = remember { readSets(context.assets.open("sets.txt").bufferedReader().use { it.readLines() }) }
     val library = bank + coach.exercises.filter { it.part != 2 }
@@ -33,7 +34,7 @@ fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: S
     val listScroll = rememberScrollState()
     if (item != null) {
         BackHandler { selected = -1 }
-        key(item.id) { Exercise(item, coach, vm, modifier) { selected = -1 } }
+        key(item.id) { Exercise(item, coach, vm, modifier, zh, openWord) { selected = -1 } }
         return
     }
     Column(modifier.fillMaxSize().verticalScroll(listScroll).padding(16.dp),
@@ -93,7 +94,9 @@ private fun Recording(id: Int, heard: () -> Unit) {
 }
 
 @Composable
-private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier: Modifier, close: () -> Unit) {
+private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier: Modifier,
+                     zh: Map<String, String>, openWord: (String) -> Unit, close: () -> Unit) {
+    val reading = item.part in 6..7
     var submitted by rememberSaveable { mutableStateOf<String?>(null) }
     var heard by rememberSaveable { mutableStateOf(!item.audio) }
     val graded = submitted != null
@@ -115,7 +118,22 @@ private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier
             if (shadow) ShadowDialog(vm, item.passage) { shadow = false }
             if (!heard) Text("可先看問題，聽完整段後交卷。")
         }
-        if (!item.audio || graded) {
+        if (graded && reading) {
+            ZhPending(item.zhTexts(), zh)
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item.gradedLines().forEach { line ->
+                        if (line.isBlank()) HorizontalDivider()
+                        else Column {
+                            TappableText(line, openWord, toeicMarks = true)
+                            ZhLine(zh.zhFor(lineForZh(line)))
+                        }
+                    }
+                    Text("點英文單字可以打開詞卡", style = MaterialTheme.typography.labelSmall,
+                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else if (!item.audio || graded) {
             var body = item.passage
             if (item.part == 6) item.questions.forEachIndexed { i, q ->
                 val word = when {
@@ -137,7 +155,13 @@ private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier
             }
         }
         item.questions.forEachIndexed { i, q ->
-            Text(if (item.part==6) "第 ${i+1} 空" else "${i+1}. ${q.text}", fontWeight = FontWeight.Bold)
+            if (graded && item.part == 7) Column {
+                Row {
+                    Text("${i+1}. ", fontWeight = FontWeight.Bold)
+                    TappableText(q.text, openWord, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                }
+                ZhLine(zh.zhFor(q.text))
+            } else Text(if (item.part==6) "第 ${i+1} 空" else "${i+1}. ${q.text}", fontWeight = FontWeight.Bold)
             q.choices.forEachIndexed { j, text ->
                 val letter = 'A'+j
                 val mine = picks[i] == letter
@@ -156,7 +180,17 @@ private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier
                     else -> ""
                 }
                 val bg = if (correct || mine) tone.copy(alpha = .12f) else MaterialTheme.colorScheme.surface
-                Card(onClick = {
+                if (graded && reading) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bg)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row {
+                            Text("$letter.  ", color = tone)
+                            TappableText(text, openWord, Modifier.weight(1f, fill = false),
+                                         style = MaterialTheme.typography.bodyLarge, color = tone)
+                            Text(label, color = tone)
+                        }
+                        ZhLine(zh.zhFor(text), small = true)
+                    }
+                } else Card(onClick = {
                     vm.coach { c ->
                         val previous = c.drafts[item.id] ?: "-".repeat(item.questions.size)
                         c.copy(drafts = c.drafts + (item.id to previous.replaceRange(i,i+1,letter.toString())))
@@ -175,4 +209,27 @@ private fun Exercise(item: PracticeSet, coach: Coach, vm: AppViewModel, modifier
             vm.coach { it.submitSet(item, picks) }
         }, modifier = Modifier.fillMaxWidth()) { Text("交卷 · 已答 ${picks.count { it != '-' }}/${picks.length}") }
     }
+}
+
+
+/** A Chinese note under English on a Part 6/7 answer page (#25). Nothing while it is still being made, or for an
+ *  option without a meaning ("$240"); a passage line the Mac could not translate says so. */
+@Composable
+internal fun ZhLine(note: String?, small: Boolean = false) {
+    if (note == null) return
+    if (note.isBlank()) {
+        if (!small) Text("🤖 這段沒有翻譯成功", style = MaterialTheme.typography.labelSmall,
+                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    Text(note, style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+         color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** One line for the whole page when some Chinese has not been made on the Mac yet. */
+@Composable
+internal fun ZhPending(texts: List<String>, zh: Map<String, String>) {
+    if (texts.any { zh.zhFor(it) == null })
+        Text("🤖 部分中文翻譯準備中：Mac 夜間翻好後，同步就會出現", style = MaterialTheme.typography.labelSmall,
+             color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

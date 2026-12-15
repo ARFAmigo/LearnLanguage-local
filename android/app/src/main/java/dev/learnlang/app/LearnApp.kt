@@ -10,13 +10,17 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.learnlang.app.data.Repository
+import dev.learnlang.app.data.readSets
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Holds the single Repository shared by the UI and the background worker. */
 class LearnApp : Application() {
     val repository: Repository by lazy {
-        Repository(File(filesDir, "state.json"), BuildConfig.DEFAULT_SERVER, BuildConfig.DEFAULT_TOKEN)
+        Repository(File(filesDir, "state.json"), BuildConfig.DEFAULT_SERVER, BuildConfig.DEFAULT_TOKEN).apply {
+            builtInSets = { runCatching { readSets(assets.open("sets.txt").bufferedReader().use { it.readLines() }) }
+                .getOrDefault(emptyList()) }
+        }
     }
 
     val speaker: Speaker by lazy { Speaker(this) }

@@ -22,6 +22,9 @@ class Api(private val baseUrl: String, private val token: String) {
         AppJson.decodeFromString(request("GET", "/packs?limit=$limit&restore=$restore&kind=$kind"))
 
     /** Translations and option meanings for Part 5 questions already on the phone (#11). */
+    fun zh(ask: ZhIn): List<ZhNote> =
+        AppJson.decodeFromString(request("POST", "/zh", AppJson.encodeToString(ask)))
+
     fun part5Notes(ids: List<Int>): List<Part5Note> =
         AppJson.decodeFromString(request("POST", "/part5/notes", "{\"ids\": ${ids.joinToString(",", "[", "]")}}"))
 

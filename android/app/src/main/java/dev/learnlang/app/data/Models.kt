@@ -336,6 +336,7 @@ data class AppState(
     val part5Size: Int = 5,
     val part5Session: Part5Session? = null,
     val pendingPart5Cap: StockCapIn? = null,
+    val zh: Map<String, String> = emptyMap(),  // Chinese for Part 6/7 answer pages (#25), see ReadingZh.kt
 )
 
 /** One Part 5 set in progress; survives leaving the app until it is handed in. */
