@@ -81,9 +81,15 @@ def main() -> int:
     if night:
         llm = Ollama(settings.ollama_url, profile.model, num_predict=500)
         if llm.available():
-            end = time.monotonic() + min(1200, batch.budget_seconds(datetime.now()))
-            refill.refill(conn, profile, llm, random.Random(args.seed), lambda: time.monotonic() >= end or stop())
-            log.info("新題型審核統計 %s", refill.quality(conn, profile.id))
+            end = time.monotonic() + min(refill.NIGHT_SECONDS, batch.budget_seconds(datetime.now()))
+            expired = lambda: time.monotonic() >= end or stop()
+            audio = settings.db_path.parent / "audio"
+            rng = random.Random(args.seed)
+            published, rejected = refill.publish_staged(conn, profile.id, llm, rng, expired, audio)
+            if published or rejected:
+                log.info("舊題組草稿重審：上架 %d 組、退件 %d 組", published, rejected)
+            refill.refill(conn, profile, llm, rng, expired, audio)
+            log.info("題組（Part 2/3/4/6/7）統計 %s", refill.quality(conn, profile.id))
             if not decision.run or not batch.in_night(datetime.now()) or stop():
                 llm.unload()
                 return 0

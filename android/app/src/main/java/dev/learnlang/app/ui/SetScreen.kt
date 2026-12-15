@@ -42,10 +42,11 @@ fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: S
         Text("題組練習", style = MaterialTheme.typography.headlineSmall)
         Text("每次一組，離線也能做。離開會保留作答。", style = MaterialTheme.typography.bodyMedium)
         WritingEntry(coach, openWriting)
-        library.groupBy { it.part }.forEach { (part, sets) ->
+        library.groupBy { it.part }.forEach { (part, group) ->
+            val sets = group.unfinishedFirst(coach.log, coach.drafts)
             Text("Part $part　${sets.first().skill}", style = MaterialTheme.typography.titleMedium)
             sets.forEachIndexed { index, set ->
-                val past = coach.log.filter { it.id == -1000 - set.id*10 }
+                val times = set.timesDone(coach.log)
                 val tone = when (part) {
                     3 -> Ink.Audio
                     4 -> Ink.Review
@@ -56,8 +57,8 @@ fun SetScreen(coach: Coach, vm: AppViewModel, modifier: Modifier, recommended: S
                 StudyRow((index+1).toString().padStart(2, '0'), tone, set.title, "${set.questions.size} 題 · " +
                     when {
                         draft != null -> "已答 ${draft.count { it != '-' }} 題"
-                        past.isNotEmpty() -> "已練 ${past.size} 次"
-                        set.source.startsWith("qwen") -> "AI · 已審核"
+                        times > 0 -> "已練 $times 次"
+                        set.source.startsWith("qwen") -> "AI 出題 · 未練習"
                         set.id >= 100 -> "自編 · 已下載"
                         set.audio -> "約 30 秒"
                         else -> "未練習"
