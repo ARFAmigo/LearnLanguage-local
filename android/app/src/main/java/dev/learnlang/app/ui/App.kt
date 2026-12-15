@@ -166,7 +166,7 @@ fun App(vm: AppViewModel = viewModel()) {
                     onOpenPlacement = vm::openPlacement, onOpenPart5 = vm::openPart5)
                 Tab.Practice -> PracticeScreen(state, vm, modifier, practicePage, { practicePage = it }, recommended,
                     consumed = { recommended = null }, openWriting = { writing = true }, openPart5 = vm::openPart5,
-                    openPackId = openPackId, openPack = { openPackId = it })
+                    openPackId = openPackId, openPack = { openPackId = it }, openWord = { wordOpen = it })
                 Tab.Words -> WordsScreen(state, modifier, wordActions)
                 Tab.Progress -> PlanScreen(state.coach, vm, modifier, close = { tab = Tab.Today },
                     sets = { tab = Tab.Practice; practicePage = PracticePage.Sets }, embedded = true)

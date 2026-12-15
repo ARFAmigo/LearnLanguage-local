@@ -315,3 +315,93 @@ def test_batch_start_stop_and_status(client: TestClient, monkeypatch):
     r = client.post("/batch/stop").json()
     assert r["note"] == "目前沒有在出題" and not client.get("/batch/status").json()["waiting"]
     assert client.get("/batch/status", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_reading_zh_dictionary_cache_and_queue(client):
+    """#25: short options get 📖 at once, long texts are queued, translated, then served from the cache."""
+    from learnlang import db, reading_zh
+    from learnlang.config import get_settings
+    para = "We are pleased to  announce that the office will move to a larger building next month."
+    out = client.post("/zh", json={"texts": [para, "  "], "words": ["however", para]}).json()
+    assert [o["text"] for o in out] == [reading_zh.norm(para), "however"]      # blank dropped, duplicates merged
+    assert out[1]["src"] == "📖" and out[1]["zh"]                                # dictionary meaning right away
+    assert out[0] == {"text": reading_zh.norm(para), "zh": None, "src": "🤖"}    # queued for tonight
+    conn = db.connect(get_settings().db_path)
+    assert reading_zh.queued(conn, 10) == [(reading_zh.key(para), reading_zh.norm(para))]
+
+    class FakeLlm:
+        def ask(self, schema, system, prompt, **kw):
+            assert "text into Traditional Chinese" in prompt and schema.__name__ == "PassageZhOut"
+            return schema(zh="我們很高興宣布，辦公室下個月將搬到更大的大樓。")
+    assert reading_zh.translate_queued(conn, FakeLlm(), 10) == 1
+    assert reading_zh.queued(conn, 10) == []
+    again = client.post("/zh", json={"texts": [para]}).json()
+    assert again[0]["src"] == "🤖" and again[0]["zh"].startswith("我們很高興")   # Taiwan wording may adjust a word
+    assert client.post("/zh", json={"texts": [para]}, headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_reading_zh_queue_wakes_the_batch(client):
+    from datetime import datetime
+    from learnlang import batch, db, reading_zh
+    from learnlang.config import get_settings
+    conn = db.connect(get_settings().db_path)
+    with conn:
+        reading_zh.notes(conn, None, ["Please send the signed contract back to us by Friday afternoon."])
+    assert reading_zh.queued(conn, 5)
+    assert batch.decide(conn, datetime(2026, 12, 15, 3, 0), 60).run      # 03:00, queue waiting → runs
+
+
+def test_reading_zh_options_get_two_parts_of_speech_and_stray_english_is_rejected(client):
+    from learnlang import part5, reading_zh
+    out = client.post("/zh", json={"texts": ["Dear colleagues,"], "words": ["while", "To welcome a new member"]}).json()
+    by = {o["text"]: o for o in out}
+    assert by["Dear colleagues,"]["src"] == "🤖" and by["Dear colleagues,"]["zh"] is None   # a line: translated
+    assert by["while"]["src"] == "📖" and "conj." in by["while"]["zh"]                    # not only "n. 一會兒"
+    assert by["To welcome a new member"]["src"] == "🤖"                                  # long option: translated
+
+    class Llm:
+        def __init__(self, answers): self.answers = list(answers)
+        def ask(self, schema, system, prompt, **kw): return schema(zh=self.answers.pop(0))
+    asked = []
+
+    class Named(Llm):
+        def ask(self, schema, system, prompt, **kw):
+            asked.append(system)
+            return super().ask(schema, system, prompt, **kw)
+    assert part5.translate(Named(["新 desks 是用木頭做的。", "新的辦公桌是木頭做的。"]),
+                           "The new desks are made of wood.", passage=True) == "新的辦公桌是木頭做的。"
+    assert "as well" not in asked[0] and "as well: desks" in asked[1]   # the retry names the word
+    assert part5.translate(Llm(["寄件者：Harbor Fitness Club"]), "From: Harbor Fitness Club", passage=True) \
+        == "寄件者：Harbor Fitness Club"
+
+
+def test_reading_zh_dictionary_stands_in_for_a_stubborn_english_word():
+    from learnlang import part5
+
+    class Stubborn:
+        def ask(self, schema, system, prompt, **kw):
+            return schema(zh="Technician們將在週五晚上斷開所有電腦的連線。")
+    t = "Our technicians will disconnect all computers on Friday evening."
+    assert part5.translate(Stubborn(), t, passage=True) == ""                       # no dictionary: nothing
+    assert part5.translate(Stubborn(), t, passage=True, word_zh={"Technician": "技術員"}.get) \
+        == "技術員們將在週五晚上斷開所有電腦的連線。"
+    assert part5.translate(Stubborn(), t, passage=True, word_zh=lambda w: None) == ""   # unknown word: nothing
+
+
+def test_reading_zh_no_dictionary_stand_in_for_a_verb_phrase():
+    from learnlang import part5
+
+    class Slip:
+        def ask(self, schema, system, prompt, **kw):
+            return schema(zh="所有申請必須於5月10日前 Reach us前送達。")
+    assert part5.translate(Slip(), "All requests must reach us by May 10.", passage=True,
+                           word_zh={"Reach": "伸出", "us": "我們"}.get) == ""
+
+
+def test_reading_zh_dollars_are_not_taiwan_dollars():
+    from learnlang import part5
+
+    class Llm:
+        def __init__(self): self.answers = ["標準午餐：每人新臺幣12元", "標準午餐：每人12美元"]
+        def ask(self, schema, system, prompt, **kw): return schema(zh=self.answers.pop(0))
+    assert part5.translate(Llm(), "Standard lunch: $12 per person", passage=True) == "標準午餐：每人12美元"

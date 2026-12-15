@@ -621,19 +621,34 @@ class TranslateOut(BaseModel):
     zh: str = Field(max_length=300)
 
 
+class PassageZhOut(BaseModel):
+    zh: str = Field(max_length=1200)   # a Part 6/7 paragraph (#25)
+
+
 def full_sentence(q: dict) -> str:
     """The stem with the right answer in the blank."""
     answer = q["options"]["ABCD".index(q["answer"])]["text"]
     return q["stem"].replace(BLANK_STEM, answer, 1)
 
 
-def translate(llm, sentence: str) -> str:
-    """🤖 Taiwan Chinese for one sentence; '' when the model fails or the result is not Chinese."""
-    prompt = ("Translate this English sentence into Traditional Chinese (Taiwan). Translate the whole meaning "
+def translate(llm, sentence: str, passage: bool = False, word_zh=None) -> str:
+    """🤖 Taiwan Chinese for one sentence (or, with passage, a Part 6/7 paragraph, question or option);
+    '' when the model fails or the result is not Chinese. With passage, `word_zh(word)` (a dictionary meaning)
+    may stand in for up to two English words the model kept leaving untranslated ("Technician們")."""
+    best: tuple[str, list[str]] | None = None
+    what = "text" if passage else "sentence"
+    prompt = (f"Translate this English {what} into Traditional Chinese (Taiwan). Translate the whole meaning "
               f"naturally; keep product and person names as they are.\n{sentence}")
-    for attempt in range(2):   # a second try with another seed when the first is not clean Chinese
+    # hints go into the system message: in the prompt the 7B model translates them along with the text
+    base = TRANSLATE_SYSTEM + (" Amounts written with $ are US dollars (美元), never 新臺幣." if "$" in sentence else "")
+    schema = PassageZhOut if passage else TranslateOut
+    left: list[str] = []
+    for attempt in range(3 if passage else 2):   # another try when the first is not clean Chinese
+        system = base
+        if left:   # the same seed and prompt give the same slip: name the words it left in English
+            system += f" Translate these English words into Chinese as well: {', '.join(left)}."
         try:
-            out = llm.ask(TranslateOut, TRANSLATE_SYSTEM, prompt, temperature=0.2 + 0.3 * attempt, seed=attempt)
+            out = llm.ask(schema, system, prompt, temperature=0.2 + 0.3 * attempt, seed=attempt)
         except OllamaError as e:
             log.info("translation failed: %s", e)
             continue
@@ -641,8 +656,27 @@ def translate(llm, sentence: str) -> str:
         latin = len(re.findall(r"[A-Za-z]", text))
         kana = re.search(r"[\u3040-\u30ff]", text)   # the 7B model sometimes slips into Japanese
         shouted = re.search(r"[A-Z]{4,}", text)         # an English word left untranslated ("TRADE SHOW")
-        if len(_CJK_RE.findall(text)) >= 4 and latin <= len(text) // 3 and not kana and not shouted:
+        # a paragraph may keep names ("Harbor Fitness Club"), not ordinary words ("新 desks", "Instructor")
+        names = set(re.findall(r"\b[A-Z][A-Za-z]*", sentence))   # capitalized in the English: a name may stay
+        left = [w for w in re.findall(r"[A-Za-z]{2,}", text) if w not in names] if passage else []
+        stray = bool(left)
+        enough = (len(_CJK_RE.findall(text)) >= 2 and not stray) if passage else \
+            (len(_CJK_RE.findall(text)) >= 4 and latin <= len(text) // 3)   # a header line may be mostly a name
+        if "$" in sentence and re.search(r"臺幣|台幣", text):   # "$12" is not NT$12
+            continue
+        if enough and not kana and not shouted:
             return text
+        if passage and left and not kana and len(_CJK_RE.findall(text)) >= 2 and (best is None or len(left) < len(best[1])):
+            best = (text, left)
+    # only nouns the model treated as names ("Technician們"); a verb phrase ("Reach us") would come out wrong
+    if best and word_zh and len(best[1]) <= 2 and all(w[0].isupper() for w in best[1]):
+        text, words = best
+        for w in words:
+            meaning = word_zh(w)
+            if not meaning:
+                return ""
+            text = re.sub(rf"\s*(?<![A-Za-z]){re.escape(w)}(?![A-Za-z])\s*", meaning, text, count=1)   # "Technician們"
+        return text
     return ""
 
 

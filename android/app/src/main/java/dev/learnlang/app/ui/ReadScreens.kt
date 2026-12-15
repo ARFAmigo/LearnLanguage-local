@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import dev.learnlang.app.data.AppState
 import dev.learnlang.app.data.Pack
 import dev.learnlang.app.data.Question
+import dev.learnlang.app.data.filledParagraphs
+import dev.learnlang.app.data.zhFor
+import dev.learnlang.app.data.zhTexts
 
 private const val BLANK = "[[B1]]"
 private val Correct: Color @Composable get() = Ink.Review.color
@@ -85,7 +88,9 @@ fun PackScreen(
     onBack: () -> Unit,
     onAnswer: (Question, String) -> Unit,
     onLookup: (String, String?, Int?) -> Unit,
+    openWord: (String) -> Unit = {},
 ) {
+    val done = pack.questions.all { it.id in state.answers }   // every question answered: Chinese and word taps (#25)
     var picked by remember { mutableStateOf<Pair<String, String>?>(null) } // word to its sentence
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
@@ -98,7 +103,16 @@ fun PackScreen(
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp)) {
+                if (done) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ZhPending(pack.zhTexts(), state.zh)
+                    pack.filledParagraphs().forEach { para ->
+                        Column {
+                            TappableText(para, openWord, toeicMarks = true)
+                            ZhLine(state.zh.zhFor(para))
+                        }
+                    }
+                    Text("點英文單字可以打開詞卡", style = MaterialTheme.typography.labelSmall)
+                } else Column(Modifier.padding(16.dp)) {
                     Passage(pack, state.answers, onLongPress = { w, s -> picked = w to s })
                     Text("長按不熟的單字，可以加入待查。", style = MaterialTheme.typography.labelSmall,
                          modifier = Modifier.padding(top = 12.dp))
@@ -106,7 +120,7 @@ fun PackScreen(
             }
         }
         items(pack.questions, key = { it.id }) { q ->
-            QuestionCard(q, state.answers[q.id], onAnswer)
+            QuestionCard(q, state.answers[q.id], onAnswer, if (done) state.zh else null, openWord)
         }
     }
 
@@ -201,7 +215,8 @@ private fun sentenceAt(text: String, offset: Int): String {
 }
 
 @Composable
-private fun QuestionCard(q: Question, chosen: String?, onAnswer: (Question, String) -> Unit) {
+private fun QuestionCard(q: Question, chosen: String?, onAnswer: (Question, String) -> Unit,
+                         zh: Map<String, String>? = null, openWord: (String) -> Unit = {}) {
     var selected by rememberSaveable(q.id) { mutableStateOf<String?>(null) }
     val answered = chosen != null
 
@@ -209,7 +224,10 @@ private fun QuestionCard(q: Question, chosen: String?, onAnswer: (Question, Stri
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(QTYPES[q.qtype] ?: q.qtype, style = MaterialTheme.typography.labelMedium,
                  color = MaterialTheme.colorScheme.primary)
-            Text(
+            if (zh != null && q.qtype == "comprehension") {
+                TappableText(q.stem, openWord, style = MaterialTheme.typography.titleMedium)
+                ZhLine(zh.zhFor(q.stem))
+            } else Text(
                 if (q.qtype == "context_cloze") "選出最適合填入短文空格 ① 的答案。" else q.stem.replace("____", "＿＿＿"),
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -229,10 +247,13 @@ private fun QuestionCard(q: Question, chosen: String?, onAnswer: (Question, Stri
                     Column(Modifier.padding(12.dp)) {
                         Row {
                             Text("$letter. ", fontWeight = FontWeight.Bold)
-                            Text(opt.text)
+                            if (zh != null) TappableText(opt.text, openWord, Modifier.weight(1f, fill = false),
+                                                         style = MaterialTheme.typography.bodyMedium)
+                            else Text(opt.text)
                             if (answered && isAnswer) Text("  ✓", color = Correct, fontWeight = FontWeight.Bold)
                             if (answered && letter == chosen && !isAnswer) Text("  ✗", color = Wrong, fontWeight = FontWeight.Bold)
                         }
+                        if (zh != null) ZhLine(zh.zhFor(opt.text), small = true)
                         if (answered && !isAnswer && opt.reasonZh.isNotBlank()) {
                             Text(opt.reasonZh, style = MaterialTheme.typography.bodySmall,
                                  modifier = Modifier.padding(top = 4.dp))
@@ -250,7 +271,8 @@ private fun QuestionCard(q: Question, chosen: String?, onAnswer: (Question, Stri
                            .padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("解析", style = MaterialTheme.typography.labelMedium)
                     Text(q.explanationZh, style = MaterialTheme.typography.bodyMedium)
-                    q.evidence?.let { Text("原文證據（已在短文中標綠）：$it", style = MaterialTheme.typography.bodySmall) }
+                    q.evidence?.let { Text(if (zh != null) "原文證據：$it" else "原文證據（已在短文中標綠）：$it",
+                                           style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }

@@ -105,6 +105,16 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
     /** Upload queued work, then download review items, new packs and word updates. */
     suspend fun sync() = syncMutex.withLock { withContext(Dispatchers.IO) { syncOnce() } }
 
+    /** The sets shipped in the app (assets/sets.txt); LearnApp fills this in. */
+    var builtInSets: () -> List<PracticeSet> = { emptyList() }
+
+    private suspend fun fillReadingZh(api: Api) {
+        val ask = neededZh(_state.value, builtInSets())
+        if (ask.texts.isEmpty() && ask.words.isEmpty()) return
+        val notes = runCatching { api.zh(ask) }.getOrNull() ?: return   // an older Mac without /zh: not an error
+        update { s -> s.copy(zh = s.zh.withZh(notes)) }
+    }
+
     private suspend fun fillPart5Notes(api: Api) {
         val ids = _state.value.part5Items.needingNotes().take(500)
         if (ids.isEmpty()) return
@@ -184,6 +194,7 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         // 2b. Chinese for Part 5 questions downloaded before their translation existed (#11); an older
         //     server without the endpoint is not an error
         fillPart5Notes(api)
+        fillReadingZh(api)
 
         // 3. dictionary words and edges
         val words = api.words(_state.value.wordsSince)

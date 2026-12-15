@@ -18,20 +18,21 @@ enum class PracticePage { Home, Sets, Reading }
 @Composable
 fun PracticeScreen(state: AppState, vm: AppViewModel, modifier: Modifier, page: PracticePage, setPage: (PracticePage) -> Unit,
                    recommended: String?, consumed: () -> Unit, openWriting: () -> Unit, openPart5: () -> Unit,
-                   openPackId: Int?, openPack: (Int?) -> Unit) {
+                   openPackId: Int?, openPack: (Int?) -> Unit, openWord: (String) -> Unit = {}) {
     when (page) {
         PracticePage.Sets -> {
             BackHandler { setPage(PracticePage.Home) }
             Column(modifier) {
                 TextButton(onClick = { setPage(PracticePage.Home) }, Modifier.padding(start = 8.dp)) { Text("‹ 練習") }
-                SetScreen(state.coach, vm, Modifier.weight(1f), recommended, openWriting, consumed)
+                SetScreen(state.coach, vm, Modifier.weight(1f), recommended, openWriting, consumed, state.zh, openWord)
             }
             return
         }
         PracticePage.Reading -> {
             val pack = state.packs.firstOrNull { it.id == openPackId }
             if (pack != null) {
-                PackScreen(pack, state, modifier, onBack = { openPack(null) }, onAnswer = vm::answer, onLookup = vm::lookup)
+                PackScreen(pack, state, modifier, onBack = { openPack(null) }, onAnswer = vm::answer, onLookup = vm::lookup,
+                           openWord = openWord)
             } else {
                 BackHandler { setPage(PracticePage.Home) }
                 Column(modifier) {
