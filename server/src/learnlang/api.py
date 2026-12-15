@@ -26,6 +26,7 @@ from learnlang import control
 from learnlang import placement as placement_mod
 from learnlang import stock as stock_mod
 from learnlang import part5 as part5_mod
+from learnlang import reading_zh
 from learnlang.config import Settings, get_settings
 from learnlang.dictionary import Dictionary
 
@@ -107,6 +108,17 @@ class NoteOut(BaseModel):
     id: int
     stem_zh: str | None
     meanings: list[str | None]
+
+
+class ZhIn(BaseModel):
+    texts: Annotated[list[Annotated[str, Field(max_length=3000)]], Field(max_length=500)] = []   # lines, questions
+    words: Annotated[list[Annotated[str, Field(max_length=300)]], Field(max_length=500)] = []    # answer options
+
+
+class ZhOut(BaseModel):
+    text: str
+    zh: str | None   # None = queued for tonight's batch, '' = could not translate
+    src: str         # 📖 dictionary meaning, 🤖 model translation
 
 
 def _meanings(d: Dictionary | None, options: list[dict]) -> list[str | None]:
@@ -372,6 +384,14 @@ def part5_notes(body: NotesIn, conn: Conn, d: Dict) -> list[NoteOut]:
             WHERE p.genre = ? AND q.id IN ({",".join("?" * len(body.ids))})""", (part5_mod.GENRE, *body.ids))
     return [NoteOut(id=r["id"], stem_zh=r["stem_zh"], meanings=_meanings(d, json.loads(r["options_json"])))
             for r in rows]
+
+
+@app.post("/zh")
+def reading_notes(body: ZhIn, conn: Conn, d: Dict) -> list[ZhOut]:
+    """Chinese for Part 6/7 answer pages (#25): 📖 for short options at once, 🤖 translations from the cache;
+    texts without one are queued for the nightly batch and come back on a later sync."""
+    with conn:
+        return [ZhOut(**n) for n in reading_zh.notes(conn, d, body.texts, body.words)]
 
 
 @app.post("/sync")

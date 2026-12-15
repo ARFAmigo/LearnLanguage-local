@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from datetime import time as dtime
 
-from learnlang import db, enrich, repo, stock
+from learnlang import db, enrich, reading_zh, repo, stock
 from learnlang.dictionary import Dictionary
 from learnlang import part5 as part5_mod
 from learnlang.generator import Generator, PackRejected, Plan
@@ -83,7 +83,8 @@ def decide(conn: sqlite3.Connection, now: datetime, free_pct: int | None, force:
     need_part5 = _part5_room(conn, profile_id) > 0
     packs = MAX_PER_RUN if need_packs else 0
     unenriched = len(enrich.words_to_enrich(conn, 1))
-    untranslated = len(part5_mod.untranslated(conn, 1)) + len(part5_mod.drafts(conn, 1))
+    untranslated = (len(part5_mod.untranslated(conn, 1)) + len(part5_mod.drafts(conn, 1))
+                    + len(reading_zh.queued(conn, 1)))
     night = in_night(now)
     memory_ok = free_pct is not None and free_pct >= MIN_FREE_PCT
 
@@ -238,6 +239,9 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             with conn:
                 part5_mod.save_translation(conn, kind, ref, text)
             translated += 1
+        # Part 6/7 answer pages (#25): what phones asked for, in the same fifth of the night
+        translated += reading_zh.translate_queued(conn, llm, TRANSLATE_PER_RUN, d=d,
+                                                  until=lambda: time.monotonic() > tr_until or out_of_time())
         if translated:
             log.info("translations: %d", translated)
 
