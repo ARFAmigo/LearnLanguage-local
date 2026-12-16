@@ -24,6 +24,8 @@ from pydantic import BaseModel, Field
 from learnlang.enrich import _POS_GROUP, _pos_group, _zh_chars
 from learnlang.generator import (BLANK_STEM, PASSAGE_SYSTEM as SYSTEM_EN, SYSTEM, FormQOut, Generator, PackRejected,
                                  Plan, _CJK_RE, _explanation_ok, _norm_blank, _shuffle, _wrong as _form_wrong, zh)
+from learnlang.part5_topics import (CONJUNCTIONS, PREPOSITIONS, PRONOUNS, RELATIVES, TOPICS, VOCAB, classify,
+                                    slot_group)
 from learnlang.profiles import PROFILES_DIR
 from learnlang.levels import shift
 from learnlang.ollama import OllamaError
@@ -31,28 +33,20 @@ from learnlang.ollama import OllamaError
 log = logging.getLogger(__name__)
 
 GENRE = "part5"
-KIND_LABELS = {"form": "詞性", "vocab": "詞彙", "grammar": "文法"}
-# about 4 vocabulary : 3 word form : 3 grammar in every ten, close to the real test (#14)
-ROTATION = ("vocab", "form", "grammar", "vocab", "form", "grammar", "vocab", "form", "grammar", "vocab")
-
-PREPOSITIONS = set("""in on at by for with from to of about during until since within between among through
-    despite without before after under over throughout against toward towards upon into beyond regarding
-    concerning across along around behind beside besides near off onto past per via except unlike like""".split())
-CONJUNCTIONS = {"although", "because", "unless", "while", "whereas", "if", "since", "once", "until", "before",
-                "after", "so", "but", "or", "and", "yet", "though", "even though", "as soon as", "so that",
-                "provided that", "whether", "as long as", "even if", "in case", "now that", "as",
-                # prepositional look-alikes are the classic wrong options
-                "despite", "in spite of", "because of", "due to", "owing to", "instead of", "regardless of"}
-RELATIVES = {"who", "whom", "whose", "which", "that", "where", "when", "what", "whoever", "whatever", "why", "how"}
-PRONOUNS = set("""he him his himself she her hers herself they them their theirs themselves it its itself we us
-    our ours ourselves you your yours yourself yourselves i me my mine myself one oneself""".split())
+KIND_LABELS = {"form": "詞性", "vocab": VOCAB, "grammar": "文法"}
 
 GRAMMAR_POINTS = {
     "preposition": ("a preposition (e.g. in / on / by / during / within / despite)", PREPOSITIONS),
     "conjunction": ("a conjunction or a look-alike preposition (e.g. although / because / unless / despite / "
                     "because of)", CONJUNCTIONS),
+    "time_preposition": ("a preposition before a time expression (e.g. at noon / on Monday / in May / by Friday / "
+                         "within three days)", PREPOSITIONS),
     "relative": ("a relative pronoun (who / whom / whose / which / that / where)", RELATIVES),
     "pronoun": ("a personal pronoun in the right case (e.g. he / him / his / himself)", PRONOUNS),
+    "possessive": ("a possessive determiner right before a noun (e.g. Employees must wear ____ badges: their / them / "
+                   "theirs / themselves)", PRONOUNS),
+    "base_form": ("the base form of a verb right after a modal such as must, can, should or will (e.g. Visitors must "
+                  "____ a badge: wear / wears / wore / wearing)", None),
     "tense": ("the right verb tense or form of one common verb (e.g. completed / has completed / will complete / "
               "completing)", None),
     "agreement": ("subject-verb agreement: the verb form that matches a subject separated from it by a phrase "
@@ -67,9 +61,7 @@ GRAMMAR_POINTS = {
                     "any questions / Had we ____ earlier)", None),
 }
 # verb-form points fill `verb` with the base word (an adjective for comparative)
-_FORM_POINTS = {"tense", "agreement", "gerund", "passive", "comparative", "conditional"}
-GRAMMAR_ORDER = ("tense", "preposition", "conjunction", "agreement", "pronoun", "gerund", "relative", "passive",
-                 "comparative", "conditional")
+_FORM_POINTS = {"base_form", "tense", "agreement", "gerund", "passive", "comparative", "conditional"}
 
 # real Part 5 sentences are one longer business sentence, often with a clause or phrase (#14)
 LENGTH_RULE = (" The sentence must be 14 to 25 words long and read like a real business sentence, usually with a "
@@ -166,17 +158,6 @@ def double_determiner(stem: str, answer: str) -> bool:
     return answer.lower() in _PRONOUNS and bool(before) and before[0] in _DETERMINERS
 
 
-_VERB_SLOT = re.compile(r"\b(?:can|could|may|might|must|shall|should|will|would|do|does|did)(?: not)?$|"
-                        r"\b(?:needs?|needed|wants?|wanted|plans?|planned|asked|required|able|essential|important|"
-                        r"necessary|crucial|decided|agreed|helps?|try|tries|tried) to$")
-
-
-def slot_group(stem: str) -> str | None:
-    """The part of speech the blank clearly needs, from the words before it (only verbs are certain)."""
-    left = stem.partition(BLANK_STEM)[0].lower().rstrip()
-    return "v" if _VERB_SLOT.search(left) else None
-
-
 def _groups(d, word: str) -> set[str]:
     e = d.lookup(word).lemma
     return {_POS_GROUP[s.pos] for s in e.senses if s.pos in _POS_GROUP} if e else set()
@@ -232,6 +213,40 @@ class GrammarOut(BaseModel):
     d3_reason_zh: str = Field(description=_REASON)
 
 
+class SentenceOut(BaseModel):
+    sentence: str = Field(description="One complete, natural English business sentence without any blank")
+
+
+# ── topics built in Python (#31): the model only writes a plain sentence around a given phrase ──────────────
+
+# everyday business verbs that take an object, so active and passive both sound natural
+VERBS = """submit review approve confirm deliver complete prepare install inspect update announce schedule sign
+    replace repair organize cancel postpone collect distribute hire promote launch ship process purchase test
+    discuss print reserve""".split()
+GERUND_CUES = ("look forward to", "is responsible for", "is interested in", "is considering", "should avoid",
+               "has finished", "recommends", "is in charge of", "is committed to")
+INFINITIVE_CUES = ("has decided", "is planning", "has agreed", "would like", "hopes")
+# answer: what stands before a noun, the wrong forms of the same pronoun
+OWNERS = {"their": ("them", "theirs", "they"), "our": ("us", "ours", "we"), "your": ("you", "yours", "yourself"),
+          "his": ("him", "he", "himself"), "her": ("hers", "she", "herself")}
+# answer first, then other words of its family that cannot stand in an adverb's place
+ADVERBS = [w.split() for w in """carefully careful care|quickly quick quickness|clearly clear clarity|
+    accurately accurate accuracy|regularly regular regularity|promptly prompt promptness|
+    successfully successful success|efficiently efficient efficiency|significantly significant significance|
+    directly direct direction|temporarily temporary temporariness|frequently frequent frequency|
+    securely secure security|thoroughly thorough thoroughness|properly proper properness|
+    professionally professional profession|safely safe safety|politely polite politeness|
+    consistently consistent consistency|gradually gradual gradualness""".replace("\n", "").split("|")]
+# comparative, base, superlative, adverb
+COMPARATIVES = [w.split() for w in """higher high highest highly|lower low lowest lowly|cheaper cheap cheapest cheaply|
+    faster fast fastest fastness|larger large largest largely|longer long longest length|
+    quieter quiet quietest quietly|newer new newest newly|safer safe safest safely|
+    wider wide widest widely""".replace("\n", "").split("|")]
+OWNER_HINT = {"their": "It is about the employees.", "our": "The writer speaks for the company.",
+              "your": "It speaks to a customer.", "his": "Mr. Lin is the subject and does something.",
+              "her": "Ms. Lin is the subject and does something."}
+
+
 def _wrong(out: BaseModel, error_type: str) -> list[tuple[str, str, str]]:
     return [(getattr(out, f"d{i}_text"), error_type, getattr(out, f"d{i}_reason_zh")) for i in (1, 2, 3)]
 
@@ -243,13 +258,95 @@ class Part5Generator(Generator):
         super().__init__(*args, **kwargs)
         self.families = load_families(self.profile.id) if families is None else families
 
+    def make(self, topic: str, plans: list[Plan]) -> dict:
+        """One question on a topic; takes a core word from plans (a suitable one for the kind) and uses it up."""
+        t = TOPICS[topic]
+        point = self.rng.choice(t.points) if t.points else ""
+        i = len(plans) - 1   # grammar needs no core word: leave the best words at the front for the others
+        if t.kind != "grammar":
+            # word-form questions need a family, so vocabulary prefers words without one
+            i = next((n for n, p in enumerate(plans) if bool(self.family_options(p.core)) == (t.kind == "form")), 0)
+        return self.generate_item(plans.pop(i), t.kind, point)
+
+    def _built_spec(self, plan: Plan, point: str) -> tuple[str, str, str | tuple[str, str], list[str], str] | None:
+        """(phrase the sentence must contain, instruction, answer, wrong options, Chinese reason) or None."""
+        if point == "adv":
+            answer, adjective, noun = self.rng.choice(ADVERBS)
+            return (answer, f'The adverb "{answer}" describes how or how much something is done.', answer,
+                    [adjective, noun, f"more {adjective}"], f"空格修飾動作，需要副詞 {answer}")
+        if point == "comparative":
+            answer, *wrong = self.rng.choice(COMPARATIVES)
+            return (f"is {answer} than", "It compares two things.", (answer, " than"), wrong, f"後面有 than，要用比較級 {answer}")
+        if point == "possessive":
+            answer = self.rng.choice(list(OWNERS))
+            noun = self.rng.choice(("report", "schedule", "proposal", "presentation", "order", "account", "suggestions"))
+            return (f"{answer} {noun}", OWNER_HINT[answer], (answer, f" {noun}"),
+                    list(OWNERS[answer]), f"空格後面有名詞 {noun}，前面要用所有格 {answer}")
+        if point not in ("base_form", "passive", "gerund"):
+            return None
+        verb = self.rng.choice(VERBS)
+        f = {k: v.split(",")[0].strip() for k, v in self.d.lookup(verb).lemma.forms.items()}
+        past, ing, third = f["過去分詞"], f["現在分詞"], f["第三人稱單數"]
+        if point == "base_form":
+            modal = self.rng.choice(("must", "should", "can", "will"))
+            return (f"{modal} {verb}", "", verb, [third, past, ing], f"助動詞 {modal} 後面接原形動詞 {verb}")
+        if point == "passive":
+            be = self.rng.choice(("will be", "must be", "has been", "was", "were"))
+            return (f"{be} {past}", "It is in the passive voice and says when, where or by whom.", past,
+                    [verb, third, f"having {past}"], f"主詞是接受動作的一方，{be} 後面接過去分詞 {past} 表示被動")
+        if self.rng.random() < 0.65:
+            cue = self.rng.choice(GERUND_CUES)
+            return (f"{cue} {ing}", "", ing, [verb, third, f"to {verb}"], f"{cue} 後面接動名詞 {ing}")
+        cue = self.rng.choice(INFINITIVE_CUES)
+        return (f"{cue} to {verb}", "", f"to {verb}", [ing, third, past], f"{cue} 後面接不定詞 to {verb}")
+
+    def _built_question(self, plan: Plan, point: str) -> dict | None:
+        """A question whose blank, options and explanation come from Python; None when the point needs the model."""
+        for attempt in range(3):
+            spec = self._built_spec(plan, point)
+            if spec is None:
+                return None
+            phrase, extra, answer, wrong, reason = spec
+            try:
+                out = self.llm.ask(SentenceOut, SYSTEM_EN,
+                                   f'Write one natural English business sentence that contains exactly "{phrase}". '
+                                   f"{extra} Setting: {plan.scene.en}. " "It must be 14 to 25 words long, with one main idea. "
+                                   "No blank, no quotation marks.",
+                                   temperature=0.6, seed=plan.seed + 211 + attempt * 101)
+            except OllamaError:
+                continue
+            text = out.sentence.strip()
+            found = list(re.finditer(rf"\b{re.escape(phrase)}\b", text, re.I))
+            if len(found) != 1 or _CJK_RE.search(text):
+                continue
+            end = found[0].end()
+            if isinstance(answer, tuple):   # the answer is followed by the rest of the phrase (higher | than)
+                answer, rest = answer
+                end -= len(rest)
+            at = end - len(answer)
+            stem = text[:at] + BLANK_STEM + text[end:]
+            if text[at].isupper():   # the blank opens the sentence (Their report ...)
+                answer, *wrong = [w[0].upper() + w[1:] for w in (answer, *wrong)]
+            others = set(re.findall(r"[a-z]+", stem.lower()))
+            if point != "possessive" and (answer.lower() in others or leaks(stem, answer, [w for w in wrong if " " not in w] + [answer])):
+                continue
+            options, key = _shuffle(answer, [(w, "grammar", f"{w} 的形式不對：{reason}。") for w in wrong], self.rng)
+            q = {"qtype": "form_cloze", "stem": stem, "options": options, "answer": key,
+                 "explanation_zh": f"{reason}。", "target": None}
+            if self._blind_ok(q, None):
+                return q
+        raise PackRejected(f"{point} sentence failed 3 times")
+
     def generate_item(self, plan: Plan, kind: str, grammar_point: str = "preposition") -> dict:
         self._deadline = float("inf")
+        built = self._built_question(plan, grammar_point) if kind != "vocab" else None
         options = self.family_options(plan.core) if kind == "form" else None
-        if kind == "form" and options is None:
+        if kind == "form" and options is None and not built:
             kind = "vocab"
-        if kind == "form":
-            q = self._family_question(plan, options)
+        if built:
+            q, core = built, None
+        elif kind == "form":
+            q = self._family_question(plan, options, grammar_point)
             core = plan.core
         elif kind == "vocab":
             q = self._vocab_question(plan)
@@ -264,9 +361,10 @@ class Part5Generator(Generator):
             raise PackRejected(f"answer {answer!r} follows another determiner")
         if "options" in q:
             q["stem_zh"] = translate(self.llm, full_sentence(q))
+        title = classify(self.d, KIND_LABELS[kind], q) if "options" in q else KIND_LABELS[kind]
         return {
             "slug": f"p5-{date.today():%Y%m%d}-{uuid.uuid4().hex[:8]}",
-            "genre": GENRE, "scene": plan.scene.zh, "title": KIND_LABELS[kind], "passage": "",
+            "genre": GENRE, "scene": plan.scene.zh, "title": title, "passage": "",
             "core_word": core, "review_words": [], "level": plan.level, "questions": [q],
         }
 
@@ -309,18 +407,6 @@ class Part5Generator(Generator):
 
     # ── word form (word family) ─────────────────────────────────────────────
 
-    def assign(self, cores: list[str], start: int = 0) -> list[str]:
-        """Reorders cores so word-form slots (kind_for) get a family that can make a word-form question."""
-        cores = list(cores)
-        for i in range(len(cores)):
-            if kind_for(start + i) != "form" or self.family_options(cores[i]):
-                continue
-            j = next((j for j in range(i + 1, len(cores))
-                      if kind_for(start + j) != "form" and self.family_options(cores[j])), None)
-            if j is not None:
-                cores[i], cores[j] = cores[j], cores[i]
-        return cores
-
     def family_options(self, core: str) -> list[str] | None:
         """Four members of the core's family, at least three parts of speech (success / succeed / successful /
         successfully); a verb inflection fills the fourth slot when the family is short. None if not possible."""
@@ -342,8 +428,9 @@ class Part5Generator(Generator):
             options.append(extra[0].lower())
         return options
 
-    def _family_question(self, plan: Plan, options: list[str]) -> dict:
+    def _family_question(self, plan: Plan, options: list[str], group: str = "") -> dict:
         listed = ", ".join(options)
+        want = next((w for w in options if _pos_group(self.d, w) == group), None)
         prompt = (
             f'Write one TOEIC Part 5 word-form question. The four options are exactly: {listed} '
             "(the same word family, different parts of speech).\n"
@@ -351,6 +438,7 @@ class Part5Generator(Generator):
             "around the blank decide the part of speech (an article or adjective before a noun, an adverb before a "
             "verb or adjective, an adjective after be). Good: 'The new system has ____ reduced our costs.' "
             "(adverb → significantly). Bad: 'We need ____ of the plan.' (two could fit).\n"
+            + (f'The correct answer must be "{want}".\n' if want else "") +
             "Do not use any of the four words, or another word from their family, anywhere else in the sentence.\n"
             'Put the right one in correct and the other three in d1_text, d2_text, d3_text, all with error_type '
             '"form", each with a reason.\n'
@@ -540,14 +628,6 @@ class Part5Generator(Generator):
         if not e:
             return word
         return "; ".join(f"{s.pos or ''} {'、'.join(s.meanings[:3])}".strip() for s in e.senses[:2])
-
-
-def kind_for(i: int) -> str:
-    return ROTATION[i % len(ROTATION)]
-
-
-def grammar_point_for(i: int) -> str:
-    return GRAMMAR_ORDER[i % len(GRAMMAR_ORDER)]
 
 
 # ── stricter automatic review (#14) ─────────────────────────────────────────
