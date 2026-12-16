@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from learnlang.enrich import _POS_GROUP, _pos_group, _zh_chars
 from learnlang.generator import (BLANK_STEM, PASSAGE_SYSTEM as SYSTEM_EN, SYSTEM, FormQOut, Generator, PackRejected,
                                  Plan, _CJK_RE, _explanation_ok, _norm_blank, _shuffle, _wrong as _form_wrong, zh)
+from learnlang import part5_checks
 from learnlang.part5_topics import (CONJUNCTIONS, PREPOSITIONS, PRONOUNS, RELATIVES, TOPICS, VOCAB, classify,
                                     slot_group)
 from learnlang.profiles import PROFILES_DIR
@@ -378,6 +379,11 @@ class Part5Generator(Generator):
             return False
         if re.search(r"[*#]|_zh|_{5,}", stem):
             return False
+        answer = q["options"]["ABCD".index(q["answer"])]["text"]
+        reason = part5_checks.problem(self.d, q["stem"], answer)   # rules first: they cost nothing (#34)
+        if reason:
+            log.info("answer %r rejected (%s): %s", answer, reason, q["stem"])
+            return False
         # In a clear base-form slot, do not let the model teach an incorrect tense rule.
         left = stem.partition(BLANK_STEM)[0].lower().rstrip()
         if re.search(r"\b(?:will|can|could|should|might|must|would|decided to|needs? to)$", left):
@@ -399,7 +405,8 @@ class Part5Generator(Generator):
                     for opt in options:
                         if opt["text"].lower() != correct:
                             opt["reason_zh"] = f"{opt['text']} 並非原形，這裡需要 {correct}。"
-        return super()._blind_ok(q, context) and self.single_answer(q)
+        return (super()._blind_ok(q, context) and part5_checks.reads_right(self.llm, q["stem"], answer)
+                and self.single_answer(q))
 
     def single_answer(self, q: dict) -> bool:
         """Asks the model to try every option in the blank; another option that also works means two answers."""
@@ -675,7 +682,7 @@ def drafts(conn, limit: int) -> list[tuple[str, str, dict]]:
     return out
 
 
-def vet(llm, pack: dict, families: list[list[str]]) -> str | None:
+def vet(llm, pack: dict, families: list[list[str]], d=None) -> str | None:
     """The checks a new item passes, for a draft made before them: None = publish, otherwise the reason."""
     q = pack["questions"][0]
     answer = q["options"]["ABCD".index(q["answer"])]["text"]
@@ -686,8 +693,12 @@ def vet(llm, pack: dict, families: list[list[str]]) -> str | None:
         return "leaks the answer"
     if echoes(q["stem"], answer) or double_determiner(q["stem"], answer):
         return "word next to the blank"
+    if d is not None and (reason := part5_checks.problem(d, q["stem"], answer)):
+        return reason
     if not single_answer(llm, q):
         return "second answer"
+    if not part5_checks.reads_right(llm, q["stem"], answer):
+        return "does not read right"
     return None
 
 
@@ -802,9 +813,11 @@ def save_translation(conn, kind: str, ref, text: str) -> None:
 
 
 def used_cores(conn) -> set[str]:
-    """Core words of published Part 5 items and of drafts still waiting for review."""
+    """Core words of published Part 5 items and of drafts still waiting for review. A question taken down does not
+    use up its word: the word needs a good question instead (#34)."""
     used = {r[0].lower() for r in conn.execute(
-        "SELECT core_word FROM packs WHERE genre = ? AND core_word IS NOT NULL", (GENRE,))}
+        "SELECT core_word FROM packs WHERE genre = ? AND core_word IS NOT NULL AND status NOT IN ('retired', 'rejected')",
+        (GENRE,))}
     for (raw,) in conn.execute("SELECT value_json FROM settings WHERE key GLOB 'candidate:*:part5:*'"):
         core = (json.loads(raw).get("pack") or {}).get("core_word")
         if core:

@@ -78,6 +78,34 @@ def ensure_review_item(conn: sqlite3.Connection, d: Dictionary, lang: str, t: di
     ).lastrowid
 
 
+_HIDDEN = """EXISTS (SELECT 1 FROM questions q WHERE q.target_item_id = r.id AND q.status != 'active'
+                     AND q.stem = r.cloze)"""   # the sync hides these cards: their sentence was taken down
+
+
+def refresh_review_cards(conn: sqlite3.Connection) -> int:
+    """Give every hidden card the sentence of an active question on the same word (#34). Progress (reps, due date)
+    stays; updated_at moves so the phone downloads the card again. Returns how many cards changed."""
+    changed = 0
+    for r in conn.execute(f"SELECT r.id FROM review_items r WHERE {_HIDDEN}").fetchall():
+        q = conn.execute("""SELECT stem, options_json, answer, evidence FROM questions
+                            WHERE target_item_id = ? AND status = 'active' AND qtype = 'form_cloze'
+                            ORDER BY id DESC LIMIT 1""", (r["id"],)).fetchone()
+        if q is None or q["stem"].count("____") != 1:
+            continue
+        answer = json.loads(q["options_json"])["ABCD".index(q["answer"])]["text"]
+        conn.execute("UPDATE review_items SET cloze = ?, answer = ?, context_sentence = ?, updated_at = ? WHERE id = ?",
+                     (q["stem"], answer, q["evidence"], db.now_iso(), r["id"]))
+        changed += 1
+    return changed
+
+
+def words_without_card(conn: sqlite3.Connection) -> list[str]:
+    """Words being learned whose card is hidden because no good question exists yet: write those first."""
+    return [r[0] for r in conn.execute(
+        f"""SELECT DISTINCT w.lemma FROM review_items r JOIN words w ON w.id = r.word_id
+            WHERE w.status = 'learning' AND r.kind = 'sense' AND {_HIDDEN} ORDER BY r.reps DESC, r.id""")]
+
+
 def insert_pack(conn: sqlite3.Connection, d: Dictionary, profile_id: str, lang: str, pack: dict,
                 source: str = "manual", model: str | None = None) -> bool:
     """Insert a validated pack. Returns False when a pack with the same slug already exists."""

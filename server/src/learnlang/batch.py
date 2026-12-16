@@ -216,7 +216,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         for key, model, pack in part5_mod.drafts(conn, VET_PER_RUN):
             if time.monotonic() > vet_until or out_of_time():
                 break
-            reason = part5_mod.vet(llm, pack, families)
+            reason = part5_mod.vet(llm, pack, families, d)
             with conn:
                 conn.execute("DELETE FROM settings WHERE key = ?", (key,))
             if reason is None:
@@ -258,7 +258,7 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             p5_plans = plan_packs(conn, d, profile, p5_room, rng)
             if p5.families:   # core words from the TOEIC list, not random dictionary words
                 cores = part5_mod.pick_cores(p5.families, len(p5_plans), part5_mod.used_cores(conn), rng,
-                                             part5_mod.looked_up(conn))
+                                             part5_mod.looked_up(conn) + repo.words_without_card(conn))
                 p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, cores)]
             have, tried = part5_topics.waiting(conn, profile.id), Counter()
             weight, topic = part5_topics.weights(conn, profile.id), None
@@ -304,6 +304,10 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
                 notes.append(f"{plan.core}: {str(e)[:120]}")
                 log.info("pack rejected: %s — %s (%.0fs)", plan.core, e, time.monotonic() - t)
     finally:
+        with conn:   # cards whose sentence was taken down get one from a good question (#34)
+            refreshed = repo.refresh_review_cards(conn)
+        if refreshed:
+            log.info("review cards: %d got a new sentence", refreshed)
         llm.unload()  # give the memory back right away
         summary = {"produced": produced, "rejected": rejected, "minutes": round((time.monotonic() - t0) / 60, 1),
                    "relations": relations, "enriched_words": enriched_words, "part5": p5_made,
