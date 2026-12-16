@@ -9,7 +9,7 @@ from learnlang import db, repo, stock
 from learnlang.dictionary import Dictionary
 from learnlang.generator import BlindOut, FormQOut, PackRejected, Plan
 from learnlang.ollama import OllamaError
-from learnlang.part5 import FitOut, double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut, kind_for
+from learnlang.part5 import FitOut, double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut
 from learnlang.profiles import load_profile
 from learnlang.validate import LETTERS
 
@@ -83,22 +83,17 @@ def test_grammar_options_must_come_from_closed_set(d):
         bad.generate_item(plan(), "grammar", "preposition")
 
 
-def test_rotation_mixes_kinds():
-    kinds = [kind_for(i) for i in range(10)]
-    assert {"form", "vocab", "grammar"} == set(kinds) and kinds[0] != kinds[1]
-
-
 def test_part5_stock_is_separate(tmp_path, d):
     conn = db.connect(tmp_path / "app.sqlite")
     g = Part5Generator(FakeLLM("by"), d, load_profile("en-toeic"), random.Random(1))
     with conn:
-        repo.insert_pack(conn, d, "en-toeic", "en", g.generate_item(plan(), "grammar", "preposition"),
-                         source="llm", model="fake")
+        item = g.generate_item(plan(), "grammar", "preposition")
+        repo.insert_pack(conn, d, "en-toeic", "en", item, source="llm", model="fake")
     assert stock.unanswered(conn, "en-toeic", part5=True) == 1
     assert stock.unanswered(conn, "en-toeic") == 0
     assert stock.room(conn, "en-toeic", part5=True) == stock.DEFAULT_PART5_CAP - 1
     st = stock.stats(conn, "en-toeic")
-    assert st["total"] == 0 and st["part5"]["unanswered"] == 1 and st["part5"]["by_kind"][0]["label"] == "文法"
+    assert st["total"] == 0 and st["part5"]["unanswered"] == 1 and st["part5"]["by_kind"][0]["label"] == item["title"]
 
 
 @pytest.mark.parametrize("stem,group,answer,core,expected", [
@@ -249,20 +244,20 @@ def test_family_question_rejects_a_leaking_stem(d):
     good = Part5Generator(FamilyLLM("Thanks to careful planning, the team has ____ completed the annual audit of all branches.", order), d, profile, random.Random(1))
     item = good.generate_item(plan("succeed"), "form")
     q = item["questions"][0]
-    assert item["title"] == "詞性" and {o["text"] for o in q["options"]} == set(options)
+    assert item["title"] == "副詞" and {o["text"] for o in q["options"]} == set(options)
     leaking = Part5Generator(FamilyLLM("Our success shows that the team has ____ completed the annual audit of all branches.", order),
                              d, profile, random.Random(1))
     with pytest.raises(PackRejected):
         leaking.generate_item(plan("succeed"), "form")
 
 
-def test_word_form_slots_get_families_that_can_make_one(d):
-    from learnlang.part5 import kind_for
+def test_make_gives_each_kind_a_suitable_core(d, monkeypatch):
     g = Part5Generator(FakeLLM("x"), d, load_profile("en-toeic"), random.Random(1))
-    cores = ["invoice", "agenda", "budget", "succeed", "accept"]
-    out = g.assign(cores)
-    assert sorted(out) == sorted(cores)
-    assert all(g.family_options(w) for i, w in enumerate(out) if kind_for(i) == "form")
+    monkeypatch.setattr(g, "generate_item", lambda p, kind, point: (p.core, kind, point))
+    plans = [plan(w) for w in ("invoice", "succeed", "budget")]
+    assert g.make("副詞", plans) == ("succeed", "form", "adv")
+    assert g.make("詞彙", plans) == ("invoice", "vocab", "")
+    assert g.make("連接詞", plans) == ("budget", "grammar", "conjunction") and not plans
 
 
 def test_verb_slot_needs_verb_distractors(d):

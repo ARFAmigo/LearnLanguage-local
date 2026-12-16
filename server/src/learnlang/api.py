@@ -26,6 +26,7 @@ from learnlang import control
 from learnlang import placement as placement_mod
 from learnlang import stock as stock_mod
 from learnlang import part5 as part5_mod
+from learnlang import part5_topics
 from learnlang import reading_zh
 from learnlang.config import Settings, get_settings
 from learnlang.dictionary import Dictionary
@@ -347,8 +348,11 @@ def get_packs(conn: Conn, d: Dict, settings: Annotated[Settings, Depends(get_set
     rows = conn.execute(
         f"""SELECT * FROM packs WHERE profile = ? AND status IN ({",".join("?" * len(statuses))}) {genre}
             ORDER BY created_at, id LIMIT ?""",
-        (profile or settings.default_profile, *statuses, limit),
+        (profile or settings.default_profile, *statuses, -1 if kind == "part5" and not restore else limit),
     ).fetchall()
+    if kind == "part5" and not restore:   # a mix of topics, not a long run of one (#31); already delivered ones first
+        rows = part5_topics.mixed(rows, part5_topics.weights(conn, profile or settings.default_profile))
+        rows = sorted(rows, key=lambda r: r["status"] != "delivered")[:limit]
     packs = []
     with conn:
         for p in rows:

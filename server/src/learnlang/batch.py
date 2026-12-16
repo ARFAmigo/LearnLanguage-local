@@ -17,6 +17,7 @@ import re
 import sqlite3
 import subprocess
 import time
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from datetime import time as dtime
@@ -24,6 +25,7 @@ from datetime import time as dtime
 from learnlang import db, enrich, reading_zh, repo, stock
 from learnlang.dictionary import Dictionary
 from learnlang import part5 as part5_mod
+from learnlang import part5_topics
 from learnlang.generator import Generator, PackRejected, Plan
 from learnlang.part5 import Part5Generator
 from learnlang.ollama import Ollama, OllamaError
@@ -245,6 +247,8 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
         if translated:
             log.info("translations: %d", translated)
 
+        part5_topics.relabel(conn, d)   # drafts published above still carry the broad titles
+
         # Part 5 next: fast single sentences; leave 40 % of the time for reading packs when they need filling
         p5_room = _part5_room(conn, profile.id)
         if p5_room > 0:
@@ -255,26 +259,27 @@ def run(conn: sqlite3.Connection, d: Dictionary, profile: Profile, llm: Ollama, 
             if p5.families:   # core words from the TOEIC list, not random dictionary words
                 cores = part5_mod.pick_cores(p5.families, len(p5_plans), part5_mod.used_cores(conn), rng,
                                              part5_mod.looked_up(conn))
-                p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, p5.assign(cores))]
-            grammar_n = rng.randrange(len(part5_mod.GRAMMAR_ORDER))   # every grammar point gets its turn
-            for i, plan in enumerate(p5_plans):
+                p5_plans = [dataclasses.replace(pl, core=c) for pl, c in zip(p5_plans, cores)]
+            have, tried = part5_topics.waiting(conn, profile.id), Counter()
+            weight, topic = part5_topics.weights(conn, profile.id), None
+            while p5_plans:
                 if time.monotonic() > p5_until or out_of_time() or _part5_room(conn, profile.id) <= 0:
                     break
-                kind = part5_mod.kind_for(i)
+                topic = part5_topics.next_topic(have, tried, weight, topic)   # the scarcest topic first (#31)
+                tried[topic] += 1
                 t = time.monotonic()
                 try:
-                    point = part5_mod.grammar_point_for(grammar_n)
-                    if kind == "grammar":
-                        grammar_n += 1
-                    item = p5.generate_item(plan, kind, point)
+                    item = p5.make(topic, p5_plans)
                     # passed the automatic checks (blind solve, single answer, length, leaks): publish (#14)
                     with conn:
                         repo.insert_pack(conn, d, profile.id, "en", item, source="llm", model=llm.model)
                     p5_made += 1
-                    log.info("part5 ok: %s %s (%.0fs)", kind, plan.core, time.monotonic() - t)
+                    if item["title"] != topic:   # it came out as another topic: count it there as well
+                        have[item["title"]] += 1
+                    log.info("part5 ok: %s → %s (%.0fs)", topic, item["title"], time.monotonic() - t)
                 except (PackRejected, OllamaError, sqlite3.IntegrityError) as e:  # Integrity: duplicate question
                     p5_rejected += 1
-                    log.info("part5 rejected: %s %s — %s (%.0fs)", kind, plan.core, e, time.monotonic() - t)
+                    log.info("part5 rejected: %s — %s (%.0fs)", topic, e, time.monotonic() - t)
             log.info("part5: %d made, %d rejected", p5_made, p5_rejected)
 
         for plan in plan_packs(conn, d, profile, count, rng):
