@@ -10,6 +10,7 @@ from learnlang.dictionary import Dictionary
 from learnlang.generator import BlindOut, FormQOut, PackRejected, Plan
 from learnlang.ollama import OllamaError
 from learnlang.part5 import FitOut, double_determiner, GrammarOut, Part5Generator, VocabExplainOut, VocabStemOut
+from learnlang.part5_checks import ProofOut
 from learnlang.profiles import load_profile
 from learnlang.validate import LETTERS
 
@@ -43,6 +44,8 @@ class FakeLLM:
             options = dict(re.findall(r"^([ABCD])\. (.+)$", user, re.MULTILINE))
             return FitOut(check_a="", check_b="", check_c="", check_d="",
                           fits=[l for l, t in options.items() if t == self.correct])
+        if out is ProofOut:   # nothing to correct
+            return ProofOut(corrected=user.splitlines()[-1])
         if out is BlindOut:
             options = dict(re.findall(r"^([ABCD])\. (.+)$", user, re.MULTILINE))
             return BlindOut(reasoning="clue", answer=next(l for l, t in options.items() if t == self.correct))
