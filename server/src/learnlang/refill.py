@@ -11,8 +11,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from learnlang import db
+from learnlang import db, part6
+from learnlang.config import get_settings
+from learnlang.dictionary import Dictionary
 from learnlang.ollama import OllamaError
+from learnlang.part5 import load_families
 
 PARTS = (2, 3, 4, 6, 7)
 SETS_PER_NIGHT = 3    # #27: new sets a part may publish in one night
@@ -104,19 +107,29 @@ def blind_check(ask, item, q):
     for options in (q["choices"], q["choices"][::-1]):
         listing = "\n".join(f"{k}. {v}" for k,v in zip("ABCD", options))
         context = "" if item["part"] == 2 else item["passage"]
-        pick = ask(Pick, f"Answer with just A, B, C, D or X if ambiguous. Choose the best response.\n{context}\n{q['text']}\n{listing}")
+        text = f"Which choice belongs in blank {q['text']}?" if item["part"] == 6 else q["text"]
+        pick = ask(Pick, f"Answer with just A, B, C, D or X if ambiguous. Choose the best response.\n{context}\n{text}\n{listing}")
         if pick.answer.strip() != "ABCD"[options.index(q["choices"]["ABCD".index(q["key"])])]:
             raise ValueError("blind check")
 
 
+def generate_part6(ask, scene, rng):
+    """The model writes the email; part6.py takes out the blanks and builds the choices (#29)."""
+    item = part6.generate(ask, lambda one, q: blind_check(ask, one, q), scene, rng,
+                          Dictionary(get_settings().dict_en_path), load_families())
+    validate(item)
+    return item
+
+
 def generate(llm, part, scene, rng, expired):
     ask = _asker(llm, rng, expired)
+    if part == 6:
+        return generate_part6(ask, scene, rng)
 
     task = {
         2: "One natural spoken question of 6 to 14 words asking when or where. Only that single question.",
         3: "A 65-word workplace dialogue. Six alternating lines, one per turn. No speaker labels.",
         4: "One 70-word spoken announcement with a reason, a change and a requested action.",
-        6: "A 90-word business email with four blanks [1], [2], [3], [4] in order. Blank 3 replaces a sentence.",
         7: "A 110-word business notice with explicit details including dates and an instruction."
     }[part]
     intro = f"English only. Setting: {scene.en}. {task} No placeholders."
@@ -139,17 +152,15 @@ def generate(llm, part, scene, rng, expired):
         rng.shuffle(opts)
         qs.append(dict(text=text, choices=opts, key="ABC"[opts.index(answer)],
                        note="When 詢問時間，選表示時間的回應。" if when else "Where 詢問地點，選表示地點的回應。"))
-    for i in range({2:0,6:4}.get(part,3)):
-        focus = (f"fill blank [{i}] only" if part == 6 else
-                 "ask about " + ["the main purpose", "a specific detail", "a required or planned action"][i])
+    for i in range(0 if part == 2 else 3):
+        focus = "ask about " + ["the main purpose", "a specific detail", "a required or planned action"][i]
         previous = [q["text"] for q in qs]
         out = ask(Quiz, f"{text}\n{focus}. Do not repeat these questions: {previous}. "
                   "One correct answer. Other choices clearly wrong. "
                   "Write all fields in English only, no letters or numbering.")
-        prompt = f"[{i+1}]" if part == 6 else out.question.strip()
         opts = [out.correct, out.wrong1, out.wrong2, out.wrong3]
         rng.shuffle(opts)
-        qs.append(dict(text=prompt, choices=opts, key="ABCD"[opts.index(out.correct)], note="待審"))
+        qs.append(dict(text=out.question.strip(), choices=opts, key="ABCD"[opts.index(out.correct)], note="待審"))
     item = dict(part=part, passage=text, title=scene.zh, questions=qs)
     validate(item)
     for q in qs:
