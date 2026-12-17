@@ -314,6 +314,10 @@ def test_batch_start_stop_and_status(client: TestClient, monkeypatch):
     assert s["waiting"] and not s["running"] and s["made"] == 0
     r = client.post("/batch/stop").json()
     assert r["note"] == "目前沒有在出題" and not client.get("/batch/status").json()["waiting"]
+    assert client.post("/batch/skip-tonight").json()["skip_tonight"]
+    assert client.get("/batch/status").json()["skip_tonight"]
+    assert not client.post("/batch/resume-tonight").json()["skip_tonight"]
+    assert client.post("/batch/skip-tonight", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/batch/status", headers={"Authorization": "Bearer wrong"}).status_code == 401
 
 

@@ -219,7 +219,7 @@ fun GenerationCard(state: AppState, gen: GenerationActions) {
     // ask the Mac every 10 seconds while this card is on screen
     LaunchedEffect(Unit) { while (true) { gen.refresh(); kotlinx.coroutines.delay(10_000) } }
     Text("每天 02:00–06:30 自動出題。Mac 空閒時也可以按「開始出題」，按「停止」就停；最多 4 小時、最晚 06:30。" +
-         "停止不影響今晚的出題。", style = MaterialTheme.typography.bodyMedium)
+         "「停止」不影響今晚的出題；要把 Mac 的記憶體留給別的程式過夜，請按「今晚不出題」，只管這一晚。", style = MaterialTheme.typography.bodyMedium)
     val now = gen.status
     Text(now?.describe() ?: "連不到 Mac，看不到出題狀態", style = MaterialTheme.typography.bodyMedium,
          fontWeight = if (now?.running == true) FontWeight.Bold else null)
@@ -240,10 +240,15 @@ fun GenerationCard(state: AppState, gen: GenerationActions) {
             Text("停止出題")
         }
     }
+    val skipped = now?.skipTonight == true
+    OutlinedButton(onClick = { gen.skipTonight(!skipped) }, enabled = now != null, modifier = Modifier.fillMaxWidth()) {
+        Text(if (skipped) "恢復今晚出題" else "今晚不出題")
+    }
 }
 
 /** What the generation card can do (#18). */
-class GenerationActions(val status: MacBatch?, val start: () -> Unit, val stop: () -> Unit, val refresh: () -> Unit)
+class GenerationActions(val status: MacBatch?, val start: () -> Unit, val stop: () -> Unit, val refresh: () -> Unit,
+                        val skipTonight: (Boolean) -> Unit)
 
 @Composable
 private fun ReviewCard(item: ReviewItem, state: AppState, onGrade: (ReviewItem, Boolean) -> Unit) {

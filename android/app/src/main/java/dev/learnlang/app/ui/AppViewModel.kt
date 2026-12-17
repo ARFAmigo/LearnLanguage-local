@@ -136,6 +136,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshBatch() = batchCall("status")
     fun startBatch() = batchCall("start")
     fun stopBatch() = batchCall("stop")
+    /** Skip tonight's automatic run, or take that back (#36). */
+    fun skipTonight(skip: Boolean) = batchCall(if (skip) "skip" else "resume")
 
     private fun batchCall(action: String) = viewModelScope.launch {
         try {

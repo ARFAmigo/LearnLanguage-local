@@ -94,6 +94,8 @@ class Repository(private val file: File, defaultServer: String, defaultToken: St
         when (action) {
             "start" -> api.batchStart()
             "stop" -> api.batchStop()
+            "skip" -> api.batchSkipTonight()
+            "resume" -> api.batchResumeTonight()
             else -> api.batchStatus()
         }
     }

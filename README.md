@@ -69,8 +69,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ### 夜間出題（qwen2.5:7b）
 
 **開始／停止出題**：Mac 空閒時可以手動開始，按停止就停（做完目前那一題）；最多 4 小時、最晚 06:30。停止不影響當晚 02:00 的出題。
-- 手機：右上角齒輪 →「題庫、出題上限與夜間批次」→「出題紀錄」分頁的「開始出題／停止出題」。
-- Mac：雙擊 `generate-questions.command`，選 1 開始、2 停止、3 看出題紀錄。也可以直接執行 `uv run python scripts/batch_control.py start|stop|status`。
+
+**今晚不出題**：Mac 要跑別的程式過夜時按這個，今晚 02:00–06:30 整段不出題（正在出的做完那一題就停），隔天自動恢復；反悔按「恢復今晚出題」。
+
+- 手機：右上角齒輪 →「題庫、出題上限與夜間批次」→「出題紀錄」分頁的「開始出題／停止出題／今晚不出題」。
+- Mac：雙擊 `generate-questions.command`，選 1 開始、2 停止、3 看出題紀錄、4 今晚不出題、5 恢復。也可以直接執行 `uv run python scripts/batch_control.py start|stop|skip|resume|status`。
 - Mac 記憶體剩不到 35%（例如開著 Android Studio）時不會開始，會說明原因。
 
 ```bash

@@ -3,6 +3,8 @@
 A start request is a settings row the batch reads; launchd is kicked so it begins now instead of at the
 next 15-minute tick. A stop request is another row the running batch checks between items, so it ends
 after the item it is on. A stop only ends the run it falls in: tonight's 02:00 run still happens.
+"Skip tonight" (#36) also keeps the automatic runs away until 06:30, for nights when the Mac's memory is
+needed for something else. It names one night, so it ends by itself.
 """
 from __future__ import annotations
 
@@ -11,14 +13,16 @@ import json
 import os
 import sqlite3
 import subprocess
-from datetime import datetime, time as dtime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 
 from learnlang import db
 
 MANUAL_KEY = "batch:manual"
 STOP_KEY = "batch:stop"
+SKIP_KEY = "batch:skip_night"
 MANUAL_MAX = timedelta(hours=4)   # in case the stop button is forgotten
+NIGHT = dtime(2, 0)               # the automatic run starts
 MORNING = dtime(6, 30)            # the Mac is always free again by then
 LAUNCHD_LABEL = "dev.learnlang.batch"
 
@@ -52,6 +56,9 @@ def manual_until(now: datetime) -> datetime:
 
 def request_start(conn: sqlite3.Connection, now: datetime) -> datetime:
     until = manual_until(now)
+    if skipping(conn, now):   # tonight was given away: be gone before 02:00
+        night = datetime.combine(night_of(now), NIGHT)
+        until = min(until, night) if now < night else until
     with conn:
         _put(conn, MANUAL_KEY, {"requested_at": _iso(now), "until": _iso(until)})
         conn.execute("DELETE FROM settings WHERE key = ?", (STOP_KEY,))
@@ -85,6 +92,28 @@ def stopped_since(conn: sqlite3.Connection, since: datetime) -> bool:
 def night_stopped(conn: sqlite3.Connection, now: datetime, night_start: dtime) -> bool:
     """Stop pressed during tonight's run: do not start it again until the next night."""
     return stopped_since(conn, datetime.combine(now.date(), night_start))
+
+
+def night_of(now: datetime) -> date:
+    """The date of the coming (or current) 02:00–06:30 night; before 06:30 that is still today."""
+    return now.date() if now.time() < MORNING else now.date() + timedelta(days=1)
+
+
+def skip_tonight(conn: sqlite3.Connection, now: datetime) -> None:
+    """No automatic run until 06:30, and end the one in progress."""
+    request_stop(conn, now)
+    with conn:
+        _put(conn, SKIP_KEY, {"night": night_of(now).isoformat()})
+
+
+def resume_tonight(conn: sqlite3.Connection) -> None:
+    with conn:   # the stop goes too: pressed after 02:00 it would keep the rest of the night off
+        conn.execute("DELETE FROM settings WHERE key IN (?, ?)", (SKIP_KEY, STOP_KEY))
+
+
+def skipping(conn: sqlite3.Connection, now: datetime) -> bool:
+    value = _get(conn, SKIP_KEY)
+    return bool(value) and value["night"] == night_of(now).isoformat()
 
 
 def is_running(lock_path: Path) -> bool:
@@ -128,6 +157,7 @@ def status(conn: sqlite3.Connection, lock_path: Path) -> dict:
         "made": made,
         "stopping": bool(running and started and stop
                          and datetime.fromisoformat(stop["at"]) >= datetime.fromisoformat(started)),
+        "skip_tonight": skipping(conn, datetime.now()),
         "last_finished_at": last[1] if last else None,
     }
 

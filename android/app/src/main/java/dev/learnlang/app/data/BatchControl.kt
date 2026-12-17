@@ -16,6 +16,7 @@ data class MacBatch(
     val until: String? = null,
     val made: Int = 0,
     val stopping: Boolean = false,
+    @SerialName("skip_tonight") val skipTonight: Boolean = false,   // (#36)
     val note: String? = null,
 )
 
@@ -29,6 +30,7 @@ fun MacBatch.describe(zone: ZoneId = ZoneId.systemDefault()): String = when {
     running && stopping -> "正在停止：做完目前這一題就停。這一輪已出 $made 題"
     running -> "出題中：這一輪已出 $made 題" + (clock(until, zone)?.let { "，最晚到 $it" } ?: "")
     waiting -> "已要求開始，等 Mac 啟動中"
+    skipTonight -> "今晚 02:00–06:30 不出題，之後自動恢復"
     else -> "目前沒有在出題。每晚 02:00 會自動出題"
 }
 

@@ -25,6 +25,13 @@ class BatchControlTest {
         assertEquals("已要求開始，等 Mac 啟動中", MacBatch(waiting = true).describe(taipei))
     }
 
+    @Test fun skippingTonight() {
+        val s = AppJson.decodeFromString(MacBatch.serializer(), """{"running":false,"skip_tonight":true}""")
+        assertEquals("今晚 02:00–06:30 不出題，之後自動恢復", s.describe(taipei))
+        assertEquals("正在停止：做完目前這一題就停。這一輪已出 3 題",
+            s.copy(running = true, stopping = true, made = 3).describe(taipei))
+    }
+
     @Test fun showsWhyTheMacSaidNo() {
         val e = ApiException(409, "HTTP 409: {\"detail\":\"Mac 的記憶體只剩 20%\"}")
         assertEquals("Mac 的記憶體只剩 20%", e.detail())

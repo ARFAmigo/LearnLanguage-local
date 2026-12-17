@@ -70,10 +70,12 @@ def main() -> int:
         _log_summary(log, summary)
         return 0
 
+    run_start = datetime.now()   # before the checks: a stop pressed from here on ends this run
+    if not args.force and control.skipping(conn, run_start):
+        return 0  # "skip tonight" (#36): nothing automatic before 06:30, the model is not even loaded
     if batch.in_night(datetime.now()) and control.night_stopped(conn, datetime.now(), batch.NIGHT_START):
         return 0  # stop was pressed during tonight's run: wait for the next night (stay quiet, runs every 15 min)
 
-    run_start = datetime.now()
     stop = lambda: control.stopped_since(conn, run_start)
     decision = batch.decide(conn, datetime.now(), batch.free_memory_pct(), force=args.force, count=args.count,
                               profile_id=profile.id)
