@@ -40,6 +40,8 @@ class Api(private val baseUrl: String, private val token: String) {
     fun batchStatus(): MacBatch = AppJson.decodeFromString(request("GET", "/batch/status"))
     fun batchStart(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/start"))
     fun batchStop(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/stop"))
+    fun batchSkipTonight(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/skip-tonight"))
+    fun batchResumeTonight(): MacBatch = AppJson.decodeFromString(request("POST", "/batch/resume-tonight"))
 
     fun dict(q: String): DictEntry = AppJson.decodeFromString(request("GET", "/dict?q=" + enc(q)))
 

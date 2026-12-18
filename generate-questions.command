@@ -18,12 +18,16 @@ while true; do
   echo "1. 開始出題"
   echo "2. 停止出題"
   echo "3. 看出題紀錄"
-  echo "4. 離開（不影響出題）"
-  read -r -p "請選 1～4：" n
+  echo "4. 今晚不出題（02:00–06:30 把記憶體留給別的程式）"
+  echo "5. 恢復今晚出題"
+  echo "6. 離開（不影響出題）"
+  read -r -p "請選 1～6：" n
   case "$n" in
     1) ctl start && follow ;;
     2) ctl stop ;;
     3) follow ;;
-    4|"") exit 0 ;;
+    4) ctl skip ;;
+    5) ctl resume ;;
+    6|"") exit 0 ;;
   esac
 done

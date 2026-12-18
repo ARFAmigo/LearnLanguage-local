@@ -144,7 +144,7 @@ fun App(vm: AppViewModel = viewModel()) {
             } else if (stockOpen) {
                 androidx.activity.compose.BackHandler { stockOpen = false }
                 val batchNow by vm.batch.collectAsState()
-                val gen = GenerationActions(batchNow, vm::startBatch, vm::stopBatch, vm::refreshBatch)
+                val gen = GenerationActions(batchNow, vm::startBatch, vm::stopBatch, vm::refreshBatch, vm::skipTonight)
                 StockScreen(state, modifier, gen, onSetCap = vm::setStockCap, onSetPart5Cap = vm::setPart5Cap) { shelf ->
                     stockOpen = false
                     when (shelf.part) {

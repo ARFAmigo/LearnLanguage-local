@@ -611,7 +611,22 @@ def batch_stop(conn: Conn, settings: Annotated[Settings, Depends(get_settings)])
     control.request_stop(conn, datetime.now())
     running = control.is_running(_lock(settings))
     return {**control.status(conn, _lock(settings)),
-            "note": "做完目前這一題就停（約 1 分鐘）；今晚 02:00 照常出題" if running else "目前沒有在出題"}
+            "note": "目前沒有在出題" if not running else "做完目前這一題就停（約 1 分鐘）" if
+                    control.skipping(conn, datetime.now()) else "做完目前這一題就停（約 1 分鐘）；今晚 02:00 照常出題"}
+
+
+@app.post("/batch/skip-tonight")
+def batch_skip_tonight(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    """No generation until 06:30 (#36): the Mac's memory is needed for something else. Ends by itself."""
+    control.skip_tonight(conn, datetime.now())
+    s = control.status(conn, _lock(settings))
+    return {**s, "note": "今晚不出題" + ("；做完目前這一題就停（約 1 分鐘）" if s["running"] else "") + "，之後自動恢復"}
+
+
+@app.post("/batch/resume-tonight")
+def batch_resume_tonight(conn: Conn, settings: Annotated[Settings, Depends(get_settings)]) -> dict:
+    control.resume_tonight(conn)
+    return {**control.status(conn, _lock(settings)), "note": "已恢復，今晚 02:00–06:30 照常出題"}
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────

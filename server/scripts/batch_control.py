@@ -1,6 +1,6 @@
 """Start, stop or show question generation on this Mac (#18). Used by generate-questions.command.
 
-    uv run python scripts/batch_control.py start | stop | status
+    uv run python scripts/batch_control.py start | stop | skip | resume | status
 """
 from __future__ import annotations
 
@@ -21,8 +21,10 @@ def show(conn) -> None:
         print(f"● 出題中：這一輪已出 {s['made']} 題{until}" + ("（正在停止）" if s["stopping"] else ""))
     elif s["waiting"]:
         print("○ 已要求開始，等 Mac 啟動中")
-    else:
+    elif not s["skip_tonight"]:
         print("○ 目前沒有在出題。每晚 02:00 會自動出題")
+    if s["skip_tonight"]:
+        print("⏸ 今晚 02:00–06:30 不出題，之後自動恢復")
 
 
 def main(cmd: str) -> int:
@@ -41,7 +43,13 @@ def main(cmd: str) -> int:
     elif cmd == "stop":
         running = control.is_running(LOCK)
         control.request_stop(conn, datetime.now())
-        print("✓ 做完目前這一題就停（約 1 分鐘）；今晚 02:00 照常出題" if running else "目前沒有在出題")
+        print("✓ 做完目前這一題就停（約 1 分鐘）" if running else "目前沒有在出題")
+    elif cmd == "skip":
+        control.skip_tonight(conn, datetime.now())
+        print("✓ 已設定今晚不出題")
+    elif cmd == "resume":
+        control.resume_tonight(conn)
+        print("✓ 已恢復今晚出題")
     elif cmd != "status":
         print(__doc__)
         return 2

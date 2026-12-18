@@ -67,3 +67,35 @@ def test_stop_finishes_the_item_in_progress_then_stops(d, tmp_path, monkeypatch)
     assert summary["stopped"] and summary["produced"] == 1
     assert "按了停止，已停止出題" in summary["notes"]
     assert llm.calls[-1] == "unload"   # memory is given back
+
+
+def test_skip_tonight_covers_one_night_only(tmp_path):
+    conn = db.connect(tmp_path / "app.sqlite")
+    evening = datetime(2026, 12, 17, 21, 0)
+    control.skip_tonight(conn, evening)
+    assert control.stopped_since(conn, evening - timedelta(hours=1))     # a run in progress stops too
+    assert control.skipping(conn, datetime(2026, 12, 17, 23, 59))
+    assert control.skipping(conn, datetime(2026, 12, 18, 2, 0))
+    assert control.skipping(conn, datetime(2026, 12, 18, 6, 29))
+    assert not control.skipping(conn, datetime(2026, 12, 18, 6, 30))     # over by itself
+    assert not control.skipping(conn, datetime(2026, 12, 19, 2, 0))
+
+
+def test_skip_pressed_after_midnight_means_the_night_in_progress(tmp_path):
+    conn = db.connect(tmp_path / "app.sqlite")
+    control.skip_tonight(conn, datetime(2026, 12, 18, 3, 0))
+    assert control.skipping(conn, datetime(2026, 12, 18, 3, 15))
+    assert not control.skipping(conn, datetime(2026, 12, 19, 2, 0))
+    control.resume_tonight(conn)
+    assert not control.skipping(conn, datetime(2026, 12, 18, 3, 30))
+    assert not control.night_stopped(conn, datetime(2026, 12, 18, 3, 30), batch.NIGHT_START)
+
+
+def test_run_started_by_hand_ends_before_a_skipped_night(tmp_path):
+    conn = db.connect(tmp_path / "app.sqlite")
+    evening = datetime(2026, 12, 17, 23, 0)
+    control.skip_tonight(conn, evening)
+    assert control.request_start(conn, evening) == datetime(2026, 12, 18, 2, 0)
+    assert control.skipping(conn, evening)
+    control.resume_tonight(conn)
+    assert control.request_start(conn, evening) == datetime(2026, 12, 18, 3, 0)
